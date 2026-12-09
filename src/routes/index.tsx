@@ -63,6 +63,12 @@ function Index() {
           </div>
         </div>
       </section>
+      <footer className="border-t">
+        <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-6 text-xs text-muted-foreground">
+          <span>© 2026 KitFlow / SpecProof · Sialkot, Pakistan</span>
+          <Link to="/admin" className="hover:text-primary">Super Admin</Link>
+        </div>
+      </footer>
     </div>
   );
 }

@@ -1,0 +1,127 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useState } from "react";
+import { BadgeCheck, Lock, MapPin, Plane, ShieldCheck, Sparkles, Upload, UserCheck } from "lucide-react";
+import { toast } from "sonner";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Progress } from "@/components/ui/progress";
+import { landedQuote, shipModes, type ShipMode } from "@/lib/kitflow-data";
+
+export const Route = createFileRoute("/portal")({
+  head: () => ({ meta: [{ title: "Magic Order & Inspection Portal — KitFlow" }, { name: "description", content: "Customize, quote, approve samples and inspect production — no login." }, { property: "og:title", content: "Magic Order & Inspection Portal" }, { property: "og:description", content: "Zero-login buyer portal for Sialkot orders." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
+  component: Portal,
+});
+
+const sampleLogos = ["CONCRETE SAINTS", "IRONCLAD", "LIFTLAB"];
+const placements = ["Front Chest", "Back", "Sleeves", "All-Over Sublimation"] as const;
+const materials = [
+  { id: "280", label: "280 GSM Fleece Hoodie", usd: 11.5, kg: 0.65 },
+  { id: "420", label: "420 GSM Fleece Hoodie", usd: 14.2, kg: 0.85 },
+  { id: "c12", label: "1.2mm Cowhide Jacket", usd: 68, kg: 1.6 },
+  { id: "c14", label: "1.4mm Cowhide Jacket", usd: 74, kg: 1.9 },
+];
+const placementUsd: Record<string, number> = { "Front Chest": 0.6, Back: 0.9, Sleeves: 0.5, "All-Over Sublimation": 2.4 };
+
+function Portal() {
+  const [logo, setLogo] = useState<{ text?: string; url?: string }>({ text: "CONCRETE SAINTS" });
+  const [place, setPlace] = useState<string[]>(["Front Chest"]);
+  const [upscale, setUpscale] = useState<"idle" | "running" | "done">("idle");
+  const [mat, setMat] = useState(materials[1]!);
+  const [mode, setMode] = useState<ShipMode>("sample-dhl");
+  const [golden, setGolden] = useState(false);
+  const [shipped, setShipped] = useState(false);
+  const unit = mat.usd + place.reduce((s, p) => s + (placementUsd[p] ?? 0), 0);
+  const q = landedQuote(unit, mat.kg, mode);
+  const isLeather = mat.id.startsWith("c");
+
+  function runUpscale() {
+    setUpscale("running");
+    setTimeout(() => { setUpscale("done"); toast.success("Logo upscaled to 300 DPI print-ready"); }, 1400);
+  }
+  const togglePlace = (p: string) => setPlace((c) => (c.includes(p) ? c.filter((x) => x !== p) : [...c, p]));
+
+  return (
+    <div className="min-h-screen">
+      <header className="border-b bg-card"><div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3"><Link to="/" className="flex items-center gap-2 font-bold text-primary"><ShieldCheck className="size-5" />KitFlow</Link><span className="text-sm text-muted-foreground">Concrete Saints × Apex Sportswear · Order #KF-104</span></div></header>
+      <main className="mx-auto grid max-w-6xl gap-6 px-4 py-8 lg:grid-cols-2">
+        <section className="rounded-xl border bg-card p-6 shadow-sm">
+          <h2 className="text-lg font-semibold text-primary">1 · Tap-to-Place Customizer</h2>
+          <div className="mt-4 flex flex-wrap gap-2">
+            {sampleLogos.map((l) => <Button key={l} size="sm" variant={logo.text === l ? "default" : "outline"} onClick={() => { setLogo({ text: l }); setUpscale("idle"); }}>{l}</Button>)}
+            <label className="inline-flex cursor-pointer items-center rounded-md border px-3 text-sm hover:bg-accent"><Upload className="mr-1 size-4" />Upload logo<input type="file" accept="image/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) { setLogo({ url: URL.createObjectURL(f) }); setUpscale("idle"); } }} /></label>
+          </div>
+          <div className={`relative mt-4 grid h-56 place-items-center rounded-lg ${place.includes("All-Over Sublimation") ? "bg-linear-to-br from-primary to-warning" : "bg-primary"}`}>
+            <div className="relative h-44 w-40 rounded-t-[40%] rounded-b-md bg-primary-foreground/10 ring-1 ring-primary-foreground/30">
+              {place.includes("Front Chest") && <LogoMark logo={logo} sharp={upscale === "done"} className="absolute left-1/2 top-10 -translate-x-1/2" />}
+              {place.includes("Back") && <span className="absolute bottom-3 left-1/2 -translate-x-1/2 text-[10px] text-primary-foreground/70">+ back print</span>}
+              {place.includes("Sleeves") && <><span className="absolute -left-6 top-12 h-3 w-5 rounded bg-warning" /><span className="absolute -right-6 top-12 h-3 w-5 rounded bg-warning" /></>}
+            </div>
+          </div>
+          <div className="mt-4 flex flex-wrap gap-2">{placements.map((p) => <Button key={p} size="sm" variant={place.includes(p) ? "default" : "outline"} onClick={() => togglePlace(p)}>{p}</Button>)}</div>
+          <Button className="mt-4 w-full" variant="secondary" disabled={upscale === "running"} onClick={runUpscale}><Sparkles className="mr-1 size-4" />{upscale === "running" ? "Upscaling…" : upscale === "done" ? "300 DPI ✓ — re-run" : "AI 300 DPI Upscale"}</Button>
+          {upscale === "running" && <Progress value={66} className="mt-2 h-1.5" />}
+          <p className="mt-5 text-sm font-medium">Fabric / leather</p>
+          <div className="mt-2 grid grid-cols-2 gap-2">{materials.map((m) => <Button key={m.id} size="sm" variant={mat.id === m.id ? "default" : "outline"} onClick={() => setMat(m)}>{m.label}</Button>)}</div>
+        </section>
+
+        <section className="rounded-xl border bg-card p-6 shadow-sm">
+          <h2 className="text-lg font-semibold text-primary">2 · Instant DDP Landed Quote</h2>
+          <div className="mt-4 space-y-2">
+            {(Object.keys(shipModes) as ShipMode[]).map((k) => (
+              <button key={k} onClick={() => setMode(k)} className={`flex w-full items-center justify-between rounded-lg border p-3 text-left text-sm ${mode === k ? "border-primary bg-primary/5" : ""}`}>
+                <span className="flex items-center gap-2"><Plane className="size-4 text-primary" />{shipModes[k].label}<span className="text-muted-foreground">· {shipModes[k].qty} pcs</span></span><span className="text-muted-foreground">{shipModes[k].days}</span>
+              </button>
+            ))}
+          </div>
+          <dl className="mt-4 space-y-1 text-sm">
+            <Row k="Unit price (FOB Sialkot)" v={`$${unit.toFixed(2)}`} />
+            <Row k="Freight / pc" v={`$${q.freightPerPc.toFixed(2)}`} />
+            <Row k="UK/US duty (DDP, 12%)" v={`$${q.duty.toFixed(2)}`} />
+            <div className="flex justify-between border-t pt-2 text-base font-semibold"><dt>Landed / pc</dt><dd className="text-primary">${q.landedPerPc.toFixed(2)}</dd></div>
+            <div className="flex justify-between font-semibold"><dt>Total ({q.qty} pcs, door-delivered)</dt><dd>${q.total.toFixed(2)}</dd></div>
+          </dl>
+          <div className="mt-5 rounded-lg border border-warning/50 bg-warning/10 p-4">
+            <p className="flex items-center gap-2 text-sm font-semibold"><Lock className="size-4" />Golden Sample Gate</p>
+            <p className="text-xs text-muted-foreground">Bulk production stays locked until you approve the physical golden sample.</p>
+            <Button className="mt-3 w-full bg-success text-success-foreground hover:bg-success/90" disabled={golden} onClick={() => { setGolden(true); setMode("bulk-air"); toast.success("Golden sample approved — bulk unlocked"); }}>{golden ? "✓ Golden Sample Approved" : "Approve Golden Sample for Bulk"}</Button>
+          </div>
+        </section>
+
+        <section className="rounded-xl border bg-card p-6 shadow-sm">
+          <h2 className="text-lg font-semibold text-primary">3 · Live Proof Viewer</h2>
+          <div className="relative mt-4 overflow-hidden rounded-lg bg-muted">
+            <div className="grid h-56 place-items-center">
+              <div className="rounded-xl border-4 border-foreground/70 bg-card px-8 py-5 text-center shadow-md"><p className="text-xs text-muted-foreground">{isLeather ? "Thickness gauge" : "GSM digital scale"}</p><p className="font-mono text-4xl font-bold">{isLeather ? (mat.id === "c12" ? "1.21 mm" : "1.39 mm") : (mat.id === "420" ? "421.6 g" : "281.3 g")}</p></div>
+            </div>
+            <div className="absolute inset-x-0 bottom-0 bg-primary/85 px-3 py-2 font-mono text-[11px] text-primary-foreground">
+              <p className="font-sans font-semibold">SpecProof · KF-104 · Batch 2 of 5</p>
+              <p className="flex items-center gap-1"><MapPin className="size-3" />32.4945° N, 74.5229° E · Sialkot, PK | 2026-12-09 14:22:08 UTC</p>
+            </div>
+          </div>
+          <Badge className="mt-3 bg-success/15 text-success hover:bg-success/15"><BadgeCheck className="mr-1 size-3.5" />Live-camera capture · not from gallery</Badge>
+          <Button className="mt-4 w-full" disabled={!golden || shipped} onClick={() => { setShipped(true); toast.success("Final shipment approved — booking freight"); }}>{shipped ? "✓ Final Shipment Approved" : golden ? "Approve Final Shipment" : "Approve golden sample first"}</Button>
+        </section>
+
+        <section className="rounded-xl border-2 border-primary bg-card p-6 shadow-sm">
+          <UserCheck className="size-8 text-primary" />
+          <h2 className="mt-3 text-lg font-semibold text-primary">Book On-Site Sialkot Inspector</h2>
+          <p className="text-3xl font-bold">$89 <span className="text-sm font-normal text-muted-foreground">/ visit</span></p>
+          <ul className="mt-3 space-y-1 text-sm text-muted-foreground">
+            <li>✓ AQL 2.5 random pull inspection</li><li>✓ GSM, stitch-density & measurement check</li><li>✓ Photo + video report within 24h</li><li>✓ Independent of the factory</li>
+          </ul>
+          <Button className="mt-4 w-full bg-warning text-warning-foreground hover:bg-warning/90" onClick={() => toast.success("Inspector request sent — Waqas K. assigned for tomorrow 10:00 PKT")}>Book Inspector — $89</Button>
+        </section>
+      </main>
+    </div>
+  );
+}
+
+function Row({ k, v }: { k: string; v: string }) {
+  return <div className="flex justify-between"><dt className="text-muted-foreground">{k}</dt><dd>{v}</dd></div>;
+}
+
+function LogoMark({ logo, sharp, className }: { logo: { text?: string; url?: string }; sharp: boolean; className: string }) {
+  return logo.url
+    ? <img src={logo.url} alt="Uploaded logo" className={`${className} h-10 w-16 object-contain ${sharp ? "" : "blur-[1.5px]"}`} />
+    : <span className={`${className} whitespace-nowrap text-[10px] font-black tracking-widest text-primary-foreground ${sharp ? "" : "blur-[1px]"}`}>{logo.text}</span>;
+}

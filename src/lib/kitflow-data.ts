@@ -40,3 +40,18 @@ export function calcMargin(m: MarginInput) {
   const profit = revenue - cost;
   return { cost, revenue, profit, marginPct: revenue > 0 ? (profit / revenue) * 100 : 0 };
 }
+
+export type ShipMode = "sample-dhl" | "bulk-air" | "bulk-sea";
+export const shipModes: Record<ShipMode, { label: string; qty: number; perKg: number; days: string; dutyPct: number }> = {
+  "sample-dhl": { label: "Sample + DHL Express", qty: 3, perKg: 14, days: "3–5 days", dutyPct: 12 },
+  "bulk-air": { label: "Bulk + Air Freight", qty: 500, perKg: 4.2, days: "7–10 days", dutyPct: 12 },
+  "bulk-sea": { label: "Bulk + Sea Freight", qty: 500, perKg: 0.9, days: "28–35 days", dutyPct: 12 },
+};
+/** DDP landed cost: (unit + freight/pc) plus import duty on that subtotal. */
+export function landedQuote(unitUsd: number, kgPerPc: number, mode: ShipMode) {
+  const m = shipModes[mode];
+  const freightPerPc = kgPerPc * m.perKg;
+  const duty = (unitUsd + freightPerPc) * (m.dutyPct / 100);
+  const landedPerPc = unitUsd + freightPerPc + duty;
+  return { qty: m.qty, freightPerPc, duty, landedPerPc, total: landedPerPc * m.qty };
+}
