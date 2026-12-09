@@ -5,6 +5,10 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useQuery } from "@tanstack/react-query";
+import { Badge } from "@/components/ui/badge";
+import { ProofGallery } from "@/components/proof-gallery";
+import { ordersQuery } from "@/lib/kitflow-queries";
 import { CameraProof } from "@/components/camera-proof";
 import { calcMargin, type MarginInput } from "@/lib/kitflow-data";
 
@@ -30,6 +34,7 @@ function HoodieSvg({ back }: { back?: boolean }) {
 
 export function OrdersTab() {
   const [cam, setCam] = useState(false);
+  const orders = useQuery(ordersQuery());
   const [calc, setCalc] = useState(false);
   const [m, setM] = useState<MarginInput>({ qty: 500, fabricPerPc: 5.2, cmtPerPc: 1.6, printPerPc: 0.9, freightTotal: 850, sellPerPc: 13.5 });
   const r = calcMargin(m);
@@ -63,7 +68,22 @@ export function OrdersTab() {
         </div>
         <p className="mt-4 text-xs text-muted-foreground">QC: GSM photo proof required before cutting and before packing. · کٹنگ اور پیکنگ سے پہلے جی ایس ایم کی تصویر لازمی ہے۔</p>
       </article>
-      <CameraProof open={cam} onOpenChange={setCam} />
+      <section className="mt-8 max-w-4xl print:hidden">
+        <h2 className="font-semibold">Live proofs · KF-104</h2>
+        <div className="mt-3"><ProofGallery orderCode="KF-104" /></div>
+        <h2 className="mt-8 font-semibold">All orders</h2>
+        <div className="mt-3 space-y-2">
+          {orders.isPending && <p className="text-sm text-muted-foreground">Loading orders…</p>}
+          {orders.isError && <p className="text-sm text-destructive">Couldn't load orders.</p>}
+          {orders.data?.map((o) => (
+            <div key={o.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-lg border bg-card p-3 text-sm">
+              <div className="min-w-0"><p className="truncate font-medium">#{o.code} · {o.qty} × {o.product}</p><p className="truncate text-xs text-muted-foreground">{o.buyer} · {o.spec}</p></div>
+              <Badge variant="secondary">{o.status}</Badge>
+            </div>
+          ))}
+        </div>
+      </section>
+      <CameraProof open={cam} onOpenChange={setCam} orderCode="KF-104" />
       <Dialog open={calc} onOpenChange={setCalc}>
         <DialogContent>
           <DialogHeader><DialogTitle>Export Docs & Margin — KF-104</DialogTitle></DialogHeader>

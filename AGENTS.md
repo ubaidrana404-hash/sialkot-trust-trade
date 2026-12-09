@@ -32,3 +32,5 @@ use the editor.
 ## KitFlow
 - Sample/demo data lives in src/lib/kitflow-data.ts; prices are stored in USD and converted for display via formatPrice — one source of truth for currency.
 - Doors A/B/C are routes /exporter, /buyer, /maker; demo has no auth by request.
+- Persistence: tables orders, makers, karigar_jobs, proof_logs on Lovable Cloud; RLS on with no anon policies — all reads/writes go through server functions in src/lib/kitflow.functions.ts using the admin client (demo has no sign-in). Add per-user policies when auth arrives.
+- Proof photos are stored as downscaled JPEG data URLs in proof_logs.image_data (≤1024px) to avoid a storage bucket for now.

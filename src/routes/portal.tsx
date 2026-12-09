@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
+import { ProofGallery } from "@/components/proof-gallery";
 import { landedQuote, shipModes, type ShipMode } from "@/lib/kitflow-data";
 
 export const Route = createFileRoute("/portal")({
@@ -98,6 +99,7 @@ function Portal() {
               <p className="flex items-center gap-1"><MapPin className="size-3" />32.4945° N, 74.5229° E · Sialkot, PK | 2026-12-09 14:22:08 UTC</p>
             </div>
           </div>
+          <div className="mt-4"><p className="mb-2 text-sm font-medium">Saved live proofs from the factory floor</p><ProofGallery orderCode="KF-104" limit={2} /></div>
           <Badge className="mt-3 bg-success/15 text-success hover:bg-success/15"><BadgeCheck className="mr-1 size-3.5" />Live-camera capture · not from gallery</Badge>
           <Button className="mt-4 w-full" disabled={!golden || shipped} onClick={() => { setShipped(true); toast.success("Final shipment approved — booking freight"); }}>{shipped ? "✓ Final Shipment Approved" : golden ? "Approve Final Shipment" : "Approve golden sample first"}</Button>
         </section>
