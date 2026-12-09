@@ -32,3 +32,11 @@ export const products: Product[] = [
   { id: "p5", name: "Sublimated Football Kit", category: "Teamwear", usd: 9.4, moq: 150, options: [{ label: "140 GSM Interlock", usd: 0 }, { label: "160 GSM Birdseye Mesh", usd: 0.7 }] },
   { id: "p6", name: "Pump Cover Tee", category: "Gymwear", usd: 4.9, moq: 200, options: [{ label: "220 GSM Cotton", usd: 0 }, { label: "280 GSM Acid Wash", usd: 1.4 }] },
 ];
+
+export type MarginInput = { qty: number; fabricPerPc: number; cmtPerPc: number; printPerPc: number; freightTotal: number; sellPerPc: number };
+export function calcMargin(m: MarginInput) {
+  const cost = m.qty * (m.fabricPerPc + m.cmtPerPc + m.printPerPc) + m.freightTotal;
+  const revenue = m.qty * m.sellPerPc;
+  const profit = revenue - cost;
+  return { cost, revenue, profit, marginPct: revenue > 0 ? (profit / revenue) * 100 : 0 };
+}

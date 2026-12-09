@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
-import { BadgeCheck, Copy, Home, Mail, Instagram, Search, ShieldCheck, Sparkles, Store, Users } from "lucide-react";
+import { BadgeCheck, Copy, Home, Mail, Instagram, ClipboardList, Search, ShieldCheck, Sparkles, Store, Users } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -9,6 +9,7 @@ import { Progress } from "@/components/ui/progress";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { OrdersTab } from "@/components/orders-tab";
 import { leads, products, formatPrice, currencies, type Currency, type Lead } from "@/lib/kitflow-data";
 
 export const Route = createFileRoute("/exporter")({
@@ -16,18 +17,19 @@ export const Route = createFileRoute("/exporter")({
   component: Exporter,
 });
 
-type Tab = "home" | "leads" | "store";
+type Tab = "home" | "leads" | "store" | "orders";
 const tabs = [
   { id: "home" as const, label: "Home Hub", icon: Home },
   { id: "leads" as const, label: "Buyer Leads & Drip", icon: Users },
   { id: "store" as const, label: "Mini-Storefront", icon: Store },
+  { id: "orders" as const, label: "Orders & Quality Proof", icon: ClipboardList },
 ];
 
 function Exporter() {
   const [tab, setTab] = useState<Tab>("home");
   return (
     <div className="flex min-h-screen flex-col md:flex-row">
-      <aside className="border-b bg-primary text-primary-foreground md:w-64 md:shrink-0 md:border-b-0">
+      <aside className="print:hidden border-b bg-primary text-primary-foreground md:w-64 md:shrink-0 md:border-b-0">
         <Link to="/" className="flex items-center gap-2 px-5 py-5 font-bold"><ShieldCheck className="size-6" /> KitFlow</Link>
         <div className="px-5 pb-3 text-xs opacity-70">Apex Sportswear · Sialkot</div>
         <nav className="flex gap-1 overflow-x-auto px-3 pb-3 md:flex-col">
@@ -38,10 +40,11 @@ function Exporter() {
           ))}
         </nav>
       </aside>
-      <main className="min-w-0 flex-1 p-6 md:p-8">
+      <main className="print:p-0 min-w-0 flex-1 p-6 md:p-8">
         {tab === "home" && <HomeHub go={setTab} />}
         {tab === "leads" && <LeadsTab />}
         {tab === "store" && <StoreTab />}
+        {tab === "orders" && <OrdersTab />}
       </main>
     </div>
   );
@@ -51,7 +54,7 @@ function HomeHub({ go }: { go: (t: Tab) => void }) {
   const cards = [
     { title: "Find Buyers", desc: "8 new UK/US brands match your niches this week.", icon: Search, tab: "leads" as const },
     { title: "Catalog & Order Links", desc: "6 live products · 3 buyers viewed today.", icon: Store, tab: "store" as const },
-    { title: "Quality Proof & Vendors", desc: "12 karigars · 2 proofs awaiting review.", icon: BadgeCheck, tab: "home" as const },
+    { title: "Quality Proof & Vendors", desc: "12 karigars · 2 proofs awaiting review.", icon: BadgeCheck, tab: "orders" as const },
   ];
   const metrics = [["GSM test pass rate", 98], ["On-time delivery", 92], ["Buyer reviews", 95], ["Vendor proof coverage", 89]] as const;
   return (

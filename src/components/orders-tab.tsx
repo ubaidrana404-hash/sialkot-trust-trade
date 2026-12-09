@@ -1,0 +1,83 @@
+import { useState } from "react";
+import { QRCodeSVG } from "qrcode.react";
+import { Calculator, Camera, FileDown, MessageCircle, Printer } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { CameraProof } from "@/components/camera-proof";
+import { calcMargin, type MarginInput } from "@/lib/kitflow-data";
+
+export const specs = [
+  { en: "Fabric: 420 GSM Fleece (80/20 cotton-poly)", ur: "فیبرک: 420 جی ایس ایم فلیس" },
+  { en: "Stitching: Double needle, all seams", ur: "سلائی: ڈبل نیڈل" },
+  { en: "Print: Puff print, front chest", ur: "پرنٹ: پف پرنٹ فرنٹ" },
+  { en: "Back: Screen print, 30 cm wide", ur: "پیچھے: اسکرین پرنٹ، 30 سینٹی میٹر" },
+  { en: "Colour: Jet Black · Pantone 19-0303", ur: "رنگ: کالا" },
+  { en: "Sizes: S 80 · M 150 · L 150 · XL 80 · XXL 40", ur: "سائز: چھوٹا سے ڈبل ایکس ایل تک" },
+  { en: "Due: 28 Dec 2026 · Pack 10/poly, 50/carton", ur: "تاریخ: 28 دسمبر · ہر تھیلے میں 10" },
+];
+
+function HoodieSvg({ back }: { back?: boolean }) {
+  return (
+    <svg viewBox="0 0 120 130" className="h-32 w-28 text-primary" fill="none" stroke="currentColor" strokeWidth="2">
+      <path d="M40 15 Q60 0 80 15 L105 30 L115 75 L100 78 L95 50 L95 120 L25 120 L25 50 L20 78 L5 75 L15 30 Z" />
+      {back ? <rect x="38" y="40" width="44" height="30" strokeDasharray="4 3" /> : <><path d="M45 15 Q60 35 75 15" /><rect x="45" y="45" width="30" height="16" strokeDasharray="4 3" /><path d="M35 95 H85 V115 H35 Z" /></>}
+      <text x="60" y={back ? 58 : 56} textAnchor="middle" fontSize="8" fill="currentColor" stroke="none">{back ? "30cm print" : "PUFF"}</text>
+    </svg>
+  );
+}
+
+export function OrdersTab() {
+  const [cam, setCam] = useState(false);
+  const [calc, setCalc] = useState(false);
+  const [m, setM] = useState<MarginInput>({ qty: 500, fabricPerPc: 5.2, cmtPerPc: 1.6, printPerPc: 0.9, freightTotal: 850, sellPerPc: 13.5 });
+  const r = calcMargin(m);
+  const waText = encodeURIComponent(`Ustad ji, Order #KF-104\n500 Hoodies\n${specs.map((s) => s.ur).join("\n")}\nhttps://kitflow.com/jobs/KF-104`);
+  const fields: [keyof MarginInput, string][] = [["qty", "Quantity"], ["fabricPerPc", "Fabric $/pc"], ["cmtPerPc", "CMT $/pc"], ["printPerPc", "Print $/pc"], ["freightTotal", "Freight total $"], ["sellPerPc", "Sell price $/pc"]];
+  return (
+    <div>
+      <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
+        <h1 className="text-2xl font-semibold text-primary">Orders, Urdu Sheets & Live Quality Proof</h1>
+        <div className="flex flex-wrap gap-2">
+          <Button asChild className="bg-success text-success-foreground hover:bg-success/90"><a href={`https://wa.me/?text=${waText}`} target="_blank" rel="noreferrer"><MessageCircle className="mr-1 size-4" />Send to Ustad on WhatsApp</a></Button>
+          <Button variant="outline" onClick={() => setCalc(true)}><Calculator className="mr-1 size-4" />1-Click Export Docs & Margin</Button>
+          <Button variant="outline" onClick={() => window.print()}><Printer className="mr-1 size-4" />Print</Button>
+          <Button className="bg-warning text-warning-foreground hover:bg-warning/90" onClick={() => setCam(true)}><Camera className="mr-1 size-4" />Live Quality Proof</Button>
+        </div>
+      </div>
+      <article className="mt-6 max-w-4xl rounded-xl border bg-card p-6 shadow-sm print:mt-0 print:border-0 print:shadow-none">
+        <header className="flex items-start justify-between border-b pb-4">
+          <div><p className="text-xs uppercase tracking-wider text-muted-foreground">Job Sheet · جاب شیٹ</p><h2 className="text-2xl font-bold text-primary">Order #KF-104</h2><p className="text-sm">500 × Heavyweight Puff-Print Hoodies (420 GSM)</p><p className="text-xs text-muted-foreground">Buyer: Concrete Saints, Brooklyn · Apex Sportswear, Sialkot</p></div>
+          <QRCodeSVG value="https://kitflow.com/jobs/KF-104" size={88} />
+        </header>
+        <div className="mt-4 grid gap-6 md:grid-cols-[minmax(0,1fr)_auto]">
+          <table className="w-full text-sm">
+            <thead><tr className="border-b text-left text-xs text-muted-foreground"><th className="py-2">English spec</th><th className="py-2 text-right font-urdu">اردو ہدایات</th></tr></thead>
+            <tbody>{specs.map((s) => <tr key={s.en} className="border-b last:border-0"><td className="py-2 pr-4">{s.en}</td><td dir="rtl" className="py-2 text-right font-urdu text-base leading-loose">{s.ur}</td></tr>)}</tbody>
+          </table>
+          <div className="flex gap-2 md:flex-col">
+            <figure className="rounded-lg border p-2 text-center"><HoodieSvg /><figcaption className="text-xs">Front · سامنے</figcaption></figure>
+            <figure className="rounded-lg border p-2 text-center"><HoodieSvg back /><figcaption className="text-xs">Back · پیچھے</figcaption></figure>
+          </div>
+        </div>
+        <p className="mt-4 text-xs text-muted-foreground">QC: GSM photo proof required before cutting and before packing. · کٹنگ اور پیکنگ سے پہلے جی ایس ایم کی تصویر لازمی ہے۔</p>
+      </article>
+      <CameraProof open={cam} onOpenChange={setCam} />
+      <Dialog open={calc} onOpenChange={setCalc}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Export Docs & Margin — KF-104</DialogTitle></DialogHeader>
+          <div className="grid grid-cols-2 gap-3">
+            {fields.map(([k, l]) => <div key={k}><Label htmlFor={k}>{l}</Label><Input id={k} type="number" value={m[k]} onChange={(e) => setM({ ...m, [k]: Number(e.target.value) })} /></div>)}
+          </div>
+          <div className="grid grid-cols-3 gap-2 rounded-lg bg-muted p-3 text-center text-sm">
+            <div><p className="text-xs text-muted-foreground">Cost</p><p className="font-semibold">${r.cost.toFixed(0)}</p></div>
+            <div><p className="text-xs text-muted-foreground">Profit</p><p className="font-semibold">${r.profit.toFixed(0)}</p></div>
+            <div><p className="text-xs text-muted-foreground">Margin</p><p className={`font-semibold ${r.marginPct >= 15 ? "text-success" : "text-destructive"}`}>{r.marginPct.toFixed(1)}%</p></div>
+          </div>
+          <Button onClick={() => window.print()}><FileDown className="mr-1 size-4" />Export Commercial Invoice, Packing List & Job Sheet</Button>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
