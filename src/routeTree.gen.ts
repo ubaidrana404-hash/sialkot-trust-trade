@@ -10,33 +10,63 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as BuyerRouteImport } from './routes/buyer'
+import { Route as ExporterRouteImport } from './routes/exporter'
+import { Route as MakerRouteImport } from './routes/maker'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const BuyerRoute = BuyerRouteImport.update({
+  id: '/buyer',
+  path: '/buyer',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ExporterRoute = ExporterRouteImport.update({
+  id: '/exporter',
+  path: '/exporter',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MakerRoute = MakerRouteImport.update({
+  id: '/maker',
+  path: '/maker',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/buyer': typeof BuyerRoute
+  '/exporter': typeof ExporterRoute
+  '/maker': typeof MakerRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/buyer': typeof BuyerRoute
+  '/exporter': typeof ExporterRoute
+  '/maker': typeof MakerRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/buyer': typeof BuyerRoute
+  '/exporter': typeof ExporterRoute
+  '/maker': typeof MakerRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths: '/' | '/buyer' | '/exporter' | '/maker'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to: '/' | '/buyer' | '/exporter' | '/maker'
+  id: '__root__' | '/' | '/buyer' | '/exporter' | '/maker'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  BuyerRoute: typeof BuyerRoute
+  ExporterRoute: typeof ExporterRoute
+  MakerRoute: typeof MakerRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -48,11 +78,35 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/buyer': {
+      id: '/buyer'
+      path: '/buyer'
+      fullPath: '/buyer'
+      preLoaderRoute: typeof BuyerRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/exporter': {
+      id: '/exporter'
+      path: '/exporter'
+      fullPath: '/exporter'
+      preLoaderRoute: typeof ExporterRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/maker': {
+      id: '/maker'
+      path: '/maker'
+      fullPath: '/maker'
+      preLoaderRoute: typeof MakerRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  BuyerRoute: BuyerRoute,
+  ExporterRoute: ExporterRoute,
+  MakerRoute: MakerRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

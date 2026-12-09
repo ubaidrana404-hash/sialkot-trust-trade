@@ -28,3 +28,7 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## KitFlow
+- Sample/demo data lives in src/lib/kitflow-data.ts; prices are stored in USD and converted for display via formatPrice — one source of truth for currency.
+- Doors A/B/C are routes /exporter, /buyer, /maker; demo has no auth by request.

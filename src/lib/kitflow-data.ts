@@ -1,0 +1,34 @@
+export type Currency = "USD" | "GBP" | "EUR" | "PKR";
+export const currencies: Record<Currency, { symbol: string; rate: number }> = {
+  USD: { symbol: "$", rate: 1 },
+  GBP: { symbol: "£", rate: 0.79 },
+  EUR: { symbol: "€", rate: 0.92 },
+  PKR: { symbol: "Rs", rate: 278 },
+};
+export function formatPrice(usd: number, c: Currency) {
+  const cur = currencies[c];
+  const v = usd * cur.rate;
+  return `${cur.symbol}${c === "PKR" ? Math.round(v).toLocaleString() : v.toFixed(2)}`;
+}
+
+export type Lead = { id: number; brand: string; country: "UK" | "US"; niche: string; city: string; ig: string; followers: string; moq: string; status: "New" | "Queued" | "Sent" | "Replied" };
+export const leads: Lead[] = [
+  { id: 1, brand: "Ironclad Athletics", country: "UK", niche: "Gymwear", city: "Manchester", ig: "@ironclad.ath", followers: "84k", moq: "300 pcs", status: "New" },
+  { id: 2, brand: "Northbound Leather Co.", country: "UK", niche: "Leather", city: "Leeds", ig: "@northboundleather", followers: "22k", moq: "100 pcs", status: "Queued" },
+  { id: 3, brand: "Liftlab Supply", country: "US", niche: "Gymwear", city: "Austin, TX", ig: "@liftlab", followers: "140k", moq: "500 pcs", status: "Sent" },
+  { id: 4, brand: "Concrete Saints", country: "US", niche: "Streetwear", city: "Brooklyn, NY", ig: "@concretesaints", followers: "61k", moq: "250 pcs", status: "Replied" },
+  { id: 5, brand: "Kinetic Combat", country: "UK", niche: "Combat Sports", city: "Birmingham", ig: "@kineticcombat", followers: "37k", moq: "200 pcs", status: "New" },
+  { id: 6, brand: "Saddle & Stitch", country: "US", niche: "Leather", city: "Nashville, TN", ig: "@saddleandstitch", followers: "19k", moq: "50 pcs", status: "New" },
+  { id: 7, brand: "Repz Collective", country: "UK", niche: "Gymwear", city: "London", ig: "@repzcollective", followers: "210k", moq: "1,000 pcs", status: "Queued" },
+  { id: 8, brand: "Westside Hoops", country: "US", niche: "Teamwear", city: "Los Angeles, CA", ig: "@westsidehoops", followers: "45k", moq: "300 pcs", status: "New" },
+];
+
+export type Product = { id: string; name: string; category: string; usd: number; moq: number; options: { label: string; usd: number }[] };
+export const products: Product[] = [
+  { id: "p1", name: "Heavyweight Oversized Hoodie", category: "Streetwear", usd: 11.5, moq: 100, options: [{ label: "280 GSM Fleece", usd: 0 }, { label: "350 GSM Fleece", usd: 1.8 }, { label: "400 GSM French Terry", usd: 2.6 }] },
+  { id: "p2", name: "Café Racer Biker Jacket", category: "Leather", usd: 68, moq: 50, options: [{ label: "1.2mm Cowhide", usd: 0 }, { label: "1.0mm Lambskin", usd: 14 }, { label: "1.4mm Buffalo", usd: 6 }] },
+  { id: "p3", name: "Seamless Training Leggings", category: "Gymwear", usd: 6.2, moq: 200, options: [{ label: "240 GSM Nylon-Spandex", usd: 0 }, { label: "280 GSM Squat-proof", usd: 0.9 }] },
+  { id: "p4", name: "Pro Boxing Gloves 12oz", category: "Combat", usd: 14.8, moq: 100, options: [{ label: "1.2mm Cowhide", usd: 0 }, { label: "PU Synthetic", usd: -4.5 }] },
+  { id: "p5", name: "Sublimated Football Kit", category: "Teamwear", usd: 9.4, moq: 150, options: [{ label: "140 GSM Interlock", usd: 0 }, { label: "160 GSM Birdseye Mesh", usd: 0.7 }] },
+  { id: "p6", name: "Pump Cover Tee", category: "Gymwear", usd: 4.9, moq: 200, options: [{ label: "220 GSM Cotton", usd: 0 }, { label: "280 GSM Acid Wash", usd: 1.4 }] },
+];
