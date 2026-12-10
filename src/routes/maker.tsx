@@ -33,7 +33,8 @@ function Maker() {
   const refresh = () => qc.invalidateQueries({ queryKey: ["maker-portal"] });
   const toggle = useMutation({ mutationFn: setFreeFn, onSettled: refresh, onError: () => toast.error("Couldn't save. Try again.") });
   const accept = useMutation({ mutationFn: acceptFn, onSuccess: () => toast.success("Job accepted · کام قبول"), onSettled: refresh, onError: () => toast.error("Couldn't accept. Try again.") });
-  const free = toggle.isPending && toggle.variables ? toggle.variables.data.free : data.maker.machines_free;
+  const [pendingFree, setPendingFree] = useState<boolean | null>(null);
+  const free = toggle.isPending && pendingFree !== null ? pendingFree : data.maker.machines_free;
   return (
     <div className="mx-auto min-h-screen max-w-md px-4 py-6">
       <div className="flex items-center justify-between"><Link to="/" className="text-sm text-muted-foreground">← KitFlow</Link><Badge className="bg-success text-success-foreground"><BadgeCheck className="mr-1 size-3.5" />Verified Franking {data.maker.franking_score}/100</Badge></div>
@@ -41,7 +42,7 @@ function Maker() {
       <p className="font-urdu text-sm text-muted-foreground" dir="rtl">اگوکی روڈ، سیالکوٹ</p>
       <label className={`mt-5 flex cursor-pointer items-center justify-between rounded-2xl p-5 transition ${free ? "bg-success text-success-foreground" : "bg-muted text-muted-foreground"}`}>
         <div><p className="text-lg font-bold">{free ? "Machines Free Today" : "Machines Busy"}</p><p className="text-sm opacity-90">Capacity: {data.maker.capacity_per_day} pcs/day</p><p className="font-urdu text-sm" dir="rtl">{free ? "آج مشینیں فارغ ہیں" : "آج مشینیں مصروف ہیں"}</p></div>
-        <Switch checked={free} onCheckedChange={(v) => toggle.mutate({ data: { free: v } })} aria-label="Machines free today" className="scale-150" />
+        <Switch checked={free} onCheckedChange={(v) => { setPendingFree(v); toggle.mutate({ data: { free: v } }); }} aria-label="Machines free today" className="scale-150" />
       </label>
       <h2 className="mt-6 text-sm font-semibold">Incoming job sheets · <span className="font-urdu">نئے کام</span></h2>
       <div className="mt-3 space-y-3">
