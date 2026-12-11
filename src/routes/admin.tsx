@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { ThemeToggle } from "@/components/theme-toggle";
 
 export const Route = createFileRoute("/admin")({
   head: () => ({ meta: [{ title: "Super Admin — KitFlow" }, { name: "description", content: "Owner panel preview." }, { name: "robots", content: "noindex" }, { property: "og:title", content: "Super Admin — KitFlow" }, { property: "og:description", content: "Owner panel preview." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
@@ -29,7 +30,7 @@ function Admin() {
   const act = (id: string, ok: boolean) => { setRows((r) => r.filter((x) => x.id !== id)); toast[ok ? "success" : "error"](`${id} ${ok ? "approved" : "rejected"}`); };
   return (
     <div className="mx-auto max-w-6xl px-4 py-8">
-      <Link to="/" className="text-sm text-muted-foreground">← KitFlow</Link>
+      <div className="flex items-center justify-between"><Link to="/" className="text-sm text-muted-foreground">← KitFlow</Link><ThemeToggle /></div>
       <h1 className="mt-2 flex items-center gap-2 text-2xl font-semibold text-primary"><ShieldCheck className="size-6" />Super Admin Preview</h1>
       <h2 className="mt-6 font-semibold">Raast / JazzCash manual approval queue <Badge variant="secondary">{rows.length}</Badge></h2>
       <div className="mt-3 overflow-x-auto rounded-xl border bg-card">
@@ -40,9 +41,9 @@ function Admin() {
             {rows.map((r) => (
               <TableRow key={r.id}>
                 <TableCell className="font-mono text-xs">{r.id}</TableCell><TableCell className="font-medium">{r.who}</TableCell>
-                <TableCell><Badge className={r.method === "Raast" ? "" : "bg-warning text-warning-foreground"}>{r.method}</Badge></TableCell>
+                <TableCell><Badge variant="secondary">{r.method}</Badge></TableCell>
                 <TableCell>{r.amount}</TableCell><TableCell className="font-mono text-xs">{r.ref}</TableCell><TableCell className="text-muted-foreground">{r.plan}</TableCell>
-                <TableCell className="flex gap-2"><Button size="sm" className="bg-success text-success-foreground hover:bg-success/90" onClick={() => act(r.id, true)}>Approve</Button><Button size="sm" variant="outline" onClick={() => act(r.id, false)}>Reject</Button></TableCell>
+                <TableCell className="flex gap-2"><Button size="sm" onClick={() => act(r.id, true)}>Approve</Button><Button size="sm" variant="outline" onClick={() => act(r.id, false)}>Reject</Button></TableCell>
               </TableRow>
             ))}
           </TableBody>
@@ -52,7 +53,7 @@ function Admin() {
       <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {inspectors.map((i) => (
           <div key={i.job} className="rounded-lg border bg-card p-4">
-            <Badge className={i.status === "Completed" ? "bg-success text-success-foreground" : i.status === "Pending" ? "bg-warning text-warning-foreground" : ""} variant={i.status === "Inspecting" ? "secondary" : "default"}>{i.status}</Badge>
+            <Badge className={i.status === "Pending" ? "bg-warning text-warning-foreground" : ""} variant={i.status === "Inspecting" || i.status === "Completed" ? "secondary" : "default"}>{i.status}</Badge>
             <p className="mt-2 font-medium">{i.name}</p><p className="text-sm text-muted-foreground">{i.job}</p><p className="text-xs">{i.eta}</p>
           </div>
         ))}

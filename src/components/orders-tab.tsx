@@ -45,15 +45,15 @@ export function OrdersTab() {
       <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
         <h1 className="text-2xl font-semibold text-primary">Orders, Urdu Sheets & Live Quality Proof</h1>
         <div className="flex flex-wrap gap-2">
-          <Button asChild className="bg-success text-success-foreground hover:bg-success/90"><a href={`https://wa.me/?text=${waText}`} target="_blank" rel="noreferrer"><MessageCircle className="mr-1 size-4" />Send to Ustad on WhatsApp</a></Button>
+          <Button asChild><a href={`https://wa.me/?text=${waText}`} target="_blank" rel="noreferrer"><MessageCircle className="mr-1 size-4" />Send to Ustad on WhatsApp</a></Button>
           <Button variant="outline" onClick={() => setCalc(true)}><Calculator className="mr-1 size-4" />1-Click Export Docs & Margin</Button>
           <Button variant="outline" onClick={() => window.print()}><Printer className="mr-1 size-4" />Print</Button>
-          <Button className="bg-warning text-warning-foreground hover:bg-warning/90" onClick={() => setCam(true)}><Camera className="mr-1 size-4" />Live Quality Proof</Button>
+          <Button onClick={() => setCam(true)}><Camera className="mr-1 size-4" />Live Quality Proof</Button>
         </div>
       </div>
       <article className="mt-6 max-w-4xl rounded-xl border bg-card p-6 shadow-sm print:mt-0 print:border-0 print:shadow-none">
         <header className="flex items-start justify-between border-b pb-4">
-          <div><p className="text-xs uppercase tracking-wider text-muted-foreground">Job Sheet · جاب شیٹ</p><h2 className="text-2xl font-bold text-primary">Order #KF-104</h2><p className="text-sm">500 × Heavyweight Puff-Print Hoodies (420 GSM)</p><p className="text-xs text-muted-foreground">Buyer: Concrete Saints, Brooklyn · Apex Sportswear, Sialkot</p></div>
+          <div><p className="text-xs uppercase tracking-wider text-muted-foreground">Job Sheet · جاب شیٹ</p><h2 className="text-2xl font-bold text-primary">Order #KF-104</h2><p className="text-sm tabular-nums">500 × Heavyweight Puff-Print Hoodies (420 GSM)</p><p className="text-xs text-muted-foreground">Buyer: Concrete Saints, Brooklyn · Apex Sportswear, Sialkot</p></div>
           <QRCodeSVG value="https://kitflow.com/jobs/KF-104" size={88} />
         </header>
         <div className="mt-4 grid gap-6 md:grid-cols-[minmax(0,1fr)_auto]">
@@ -93,7 +93,7 @@ export function OrdersTab() {
           <div className="grid grid-cols-3 gap-2 rounded-lg bg-muted p-3 text-center text-sm">
             <div><p className="text-xs text-muted-foreground">Cost</p><p className="font-semibold">${r.cost.toFixed(0)}</p></div>
             <div><p className="text-xs text-muted-foreground">Profit</p><p className="font-semibold">${r.profit.toFixed(0)}</p></div>
-            <div><p className="text-xs text-muted-foreground">Margin</p><p className={`font-semibold ${r.marginPct >= 15 ? "text-success" : "text-destructive"}`}>{r.marginPct.toFixed(1)}%</p></div>
+            <div><p className="text-xs text-muted-foreground">Margin</p><p className={`font-semibold tabular-nums ${r.marginPct >= 15 ? "text-foreground" : "text-destructive"}`}>{r.marginPct.toFixed(1)}%</p></div>
           </div>
           <Button onClick={() => window.print()}><FileDown className="mr-1 size-4" />Export Commercial Invoice, Packing List & Job Sheet</Button>
         </DialogContent>

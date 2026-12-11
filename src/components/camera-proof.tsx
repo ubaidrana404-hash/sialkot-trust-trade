@@ -63,14 +63,14 @@ export function CameraProof({ open, onOpenChange, orderCode = "KF-104" }: { open
           <div className="overflow-hidden rounded-lg border">
             <img src={shot.url} alt={`${kind} proof photo`} className="w-full" />
             <div className="space-y-1 p-3 text-sm">
-              <p className="flex items-center gap-1 font-medium text-success"><ShieldCheck className="size-4" />Proof card sealed</p>
+              <p className="flex items-center gap-1 font-medium text-primary"><ShieldCheck className="size-4" />Proof card sealed</p>
               <p className="flex items-center gap-1 text-muted-foreground"><MapPin className="size-3.5" />{shot.coords}</p>
               <p className="font-mono text-xs text-muted-foreground">{shot.stamp}</p>
             </div>
           </div>
         ) : <video ref={videoRef} playsInline muted className="aspect-video w-full rounded-lg bg-muted object-cover" />}
         <div className="flex gap-2">
-          {shot ? <><Button variant="outline" className="flex-1" onClick={() => { onOpenChange(false); setTimeout(() => onOpenChange(true), 50); }}>Retake</Button><Button className="flex-1 bg-success text-success-foreground hover:bg-success/90" disabled={mutation.isPending} onClick={() => mutation.mutate({ data: { orderCode, kind, lat: pos.lat, lng: pos.lng, imageData: shot.url } })}>{mutation.isPending ? "Saving…" : "Save Proof"}</Button></>
+          {shot ? <><Button variant="outline" className="flex-1" onClick={() => { onOpenChange(false); setTimeout(() => onOpenChange(true), 50); }}>Retake</Button><Button className="flex-1" disabled={mutation.isPending} onClick={() => mutation.mutate({ data: { orderCode, kind, lat: pos.lat, lng: pos.lng, imageData: shot.url } })}>{mutation.isPending ? "Saving…" : "Save Proof"}</Button></>
             : <Button className="w-full" disabled={!!error} onClick={snap}><Camera className="mr-1 size-4" />Snap proof</Button>}
         </div>
       </DialogContent>
