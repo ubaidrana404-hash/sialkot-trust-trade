@@ -8,7 +8,7 @@ export const getMakerPortal = createServerFn({ method: "GET" }).handler(async ()
   const db = await admin();
   const [m, j] = await Promise.all([
     db.from("makers").select("id,name,machines_free,capacity_per_day,franking_score").eq("id", MAKER_ID).single(),
-    db.from("karigar_jobs").select("id,code,from_company,task_ur,task_en,due_ur,pay,status").order("sort"),
+    db.from("karigar_jobs").select("id,code,order_code,from_company,task_ur,task_en,due_ur,pay,status").order("sort"),
   ]);
   if (m.error) throw new Error("Could not load maker");
   if (j.error) throw new Error("Could not load jobs");
@@ -30,6 +30,24 @@ export const acceptJob = createServerFn({ method: "POST" })
     const db = await admin();
     const { error } = await db.from("karigar_jobs").update({ status: "accepted", accepted_at: new Date().toISOString() }).eq("id", data.id);
     if (error) throw new Error("Could not accept job");
+    return { ok: true };
+  });
+
+export const completeJob = createServerFn({ method: "POST" })
+  .inputValidator((d) => z.object({ id: z.string().uuid() }).parse(d))
+  .handler(async ({ data }) => {
+    const db = await admin();
+    const { data: job, error: jobError } = await db.from("karigar_jobs").select("id,code,order_code,status").eq("id", data.id).single();
+    if (jobError) throw new Error("Could not load job");
+    if (job.status !== "accepted") throw new Error("Accept this job before marking the batch complete");
+
+    const orderCode = job.order_code ?? job.code;
+    const { data: proof, error: proofError } = await db.from("proof_logs").select("id").eq("order_code", orderCode).eq("kind", "GSM scale").limit(1).maybeSingle();
+    if (proofError) throw new Error("Could not verify GSM proof");
+    if (!proof) throw new Error("Upload GSM proof before marking the batch complete");
+
+    const { error } = await db.from("karigar_jobs").update({ status: "completed" }).eq("id", data.id).eq("status", "accepted").select("id").single();
+    if (error) throw new Error("Could not complete job");
     return { ok: true };
   });
 

@@ -35,7 +35,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   );
 }
 
-export function ThemeToggle() {
+export function ThemeToggle({ className = "" }: { className?: string }) {
   const theme = useContext(ThemeContext);
   if (!theme) throw new Error("ThemeToggle must be used within ThemeProvider");
 
@@ -49,7 +49,7 @@ export function ThemeToggle() {
       aria-pressed={theme.isDark}
       title={label}
       onClick={theme.toggleTheme}
-      className="shrink-0"
+      className={`shrink-0 ${className}`}
     >
       {theme.isDark ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
     </Button>

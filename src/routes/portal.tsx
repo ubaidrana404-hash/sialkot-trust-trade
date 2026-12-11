@@ -1,12 +1,12 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
-import { BadgeCheck, Lock, MapPin, Plane, ShieldCheck, Sparkles, Upload, UserCheck } from "lucide-react";
+import { BadgeCheck, Lock, MapPin, Plane, Sparkles, Upload, UserCheck, PackageCheck, ShieldCheck, TrendingUp } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { ProofGallery } from "@/components/proof-gallery";
-import { ThemeToggle } from "@/components/theme-toggle";
+import { MetricCard, OrderMilestones, PortalHeader, ProductThumbnail, SpecProofBadge } from "@/components/portal-ui";
 import { landedQuote, shipModes, type ShipMode } from "@/lib/kitflow-data";
 
 export const Route = createFileRoute("/portal")({
@@ -43,11 +43,28 @@ function Portal() {
   const togglePlace = (p: string) => setPlace((c) => (c.includes(p) ? c.filter((x) => x !== p) : [...c, p]));
 
   return (
-    <div className="min-h-screen">
-      <header className="border-b bg-card"><div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3"><Link to="/" className="flex shrink-0 items-center gap-2 font-bold text-primary"><ShieldCheck className="size-5" />KitFlow</Link><span className="min-w-0 flex-1 truncate text-right text-xs text-muted-foreground sm:text-sm">Concrete Saints × Apex Sportswear · Order #KF-104</span><ThemeToggle /></div></header>
-      <main className="mx-auto grid max-w-6xl gap-6 px-4 py-8 lg:grid-cols-2">
-        <section className="rounded-xl border bg-card p-6 shadow-sm">
-          <h2 className="text-lg font-semibold text-primary">1 · Tap-to-Place Customizer</h2>
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-950">
+      <PortalHeader badge="Buyer Magic Link Portal" />
+      <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6 lg:py-8">
+        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-6">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div><p className="text-xs font-bold uppercase tracking-[0.16em] text-[#FF6A00]">Private buyer order</p><h1 className="mt-1 text-2xl font-extrabold tracking-tight text-slate-950 dark:text-white">Concrete Saints × Apex Sportswear</h1><p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Order #KF-104 · 500 heavyweight hoodies · Brooklyn, NY</p></div>
+            <SpecProofBadge>Live SpecProof™ order</SpecProofBadge>
+          </div>
+          <div className="mt-6 grid gap-3 sm:grid-cols-3">
+            <MetricCard title="Order Quantity" value="500 pcs" trend="Bulk order" detail="Heavyweight hoodie" icon={PackageCheck} />
+            <MetricCard title="GSM Pass Rate" value="98%" trend="421.6 GSM verified" detail="Batch 2 of 5" icon={ShieldCheck} />
+            <MetricCard title="Delivery Window" value="7–10 days" trend="On schedule" detail="After final QC" icon={TrendingUp} />
+          </div>
+          <div className="mt-6 rounded-xl bg-slate-50 px-3 py-4 dark:bg-slate-950 sm:px-5">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2"><h2 className="text-sm font-bold text-slate-900 dark:text-white">Production milestones</h2><span className="text-xs text-slate-500 dark:text-slate-400">GSM Lab QC · in progress</span></div>
+            <OrderMilestones active={2} />
+          </div>
+        </section>
+        <div className="mt-6 grid gap-6 lg:grid-cols-2">
+        <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          <h2 className="text-lg font-bold text-slate-950 dark:text-white">1 · Tap-to-Place Customizer</h2>
+          <div className="mt-4"><ProductThumbnail productId="p1" /></div>
           <div className="mt-4 flex flex-wrap gap-2">
             {sampleLogos.map((l) => <Button key={l} size="sm" variant={logo.text === l ? "default" : "outline"} onClick={() => { setLogo({ text: l }); setUpscale("idle"); }}>{l}</Button>)}
             <label className="inline-flex cursor-pointer items-center rounded-md border px-3 text-sm hover:bg-accent"><Upload className="mr-1 size-4" />Upload logo<input type="file" accept="image/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) { setLogo({ url: URL.createObjectURL(f) }); setUpscale("idle"); } }} /></label>
@@ -60,14 +77,14 @@ function Portal() {
             </div>
           </div>
           <div className="mt-4 flex flex-wrap gap-2">{placements.map((p) => <Button key={p} size="sm" variant={place.includes(p) ? "default" : "outline"} onClick={() => togglePlace(p)}>{p}</Button>)}</div>
-          <Button className="mt-4 w-full" variant="secondary" disabled={upscale === "running"} onClick={runUpscale}><Sparkles className="mr-1 size-4" />{upscale === "running" ? "Upscaling…" : upscale === "done" ? "300 DPI ✓ — re-run" : "AI 300 DPI Upscale"}</Button>
+          <Button className="mt-4 w-full bg-[#FF6A00] text-white hover:bg-orange-500" disabled={upscale === "running"} onClick={runUpscale}><Sparkles className="mr-1 size-4" />{upscale === "running" ? "Upscaling…" : upscale === "done" ? "300 DPI ✓ — re-run" : "AI 300 DPI Upscale"}</Button>
           {upscale === "running" && <Progress value={66} className="mt-2 h-1.5" />}
           <p className="mt-5 text-sm font-medium">Fabric / leather</p>
           <div className="mt-2 grid grid-cols-2 gap-2">{materials.map((m) => <Button key={m.id} size="sm" variant={mat.id === m.id ? "default" : "outline"} onClick={() => setMat(m)}>{m.label}</Button>)}</div>
         </section>
 
-        <section className="rounded-xl border bg-card p-6 shadow-sm">
-          <h2 className="text-lg font-semibold text-primary">2 · Instant DDP Landed Quote</h2>
+        <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          <h2 className="text-lg font-bold text-slate-950 dark:text-white">2 · Instant DDP Landed Quote</h2>
           <div className="mt-4 space-y-2">
             {(Object.keys(shipModes) as ShipMode[]).map((k) => (
               <button key={k} onClick={() => setMode(k)} className={`flex w-full items-center justify-between rounded-lg border p-3 text-left text-sm transition-colors ${mode === k ? "border-action bg-action/5" : "hover:bg-muted/50"}`}>
@@ -89,8 +106,8 @@ function Portal() {
           </div>
         </section>
 
-        <section className="rounded-xl border bg-card p-6 shadow-sm">
-          <h2 className="text-lg font-semibold text-primary">3 · Live Proof Viewer</h2>
+        <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-bold text-slate-950 dark:text-white">3 · Live Proof Viewer</h2><SpecProofBadge>Verified batch</SpecProofBadge></div>
           <div className="relative mt-4 overflow-hidden rounded-lg bg-muted">
             <div className="grid h-56 place-items-center">
               <div className="rounded-xl border-4 border-foreground/70 bg-card px-8 py-5 text-center shadow-md"><p className="text-xs text-muted-foreground">{isLeather ? "Thickness gauge" : "GSM digital scale"}</p><p className="font-mono text-4xl font-bold">{isLeather ? (mat.id === "c12" ? "1.21 mm" : "1.39 mm") : (mat.id === "420" ? "421.6 g" : "281.3 g")}</p></div>
@@ -102,18 +119,19 @@ function Portal() {
           </div>
           <div className="mt-4"><p className="mb-2 text-sm font-medium">Saved live proofs from the factory floor</p><ProofGallery orderCode="KF-104" limit={2} /></div>
           <Badge variant="secondary" className="mt-3"><BadgeCheck className="mr-1 size-3.5" />Live-camera capture · not from gallery</Badge>
-          <Button className="mt-4 w-full" disabled={!golden || shipped} onClick={() => { setShipped(true); toast.success("Final shipment approved — booking freight"); }}>{shipped ? "✓ Final Shipment Approved" : golden ? "Approve Final Shipment" : "Approve golden sample first"}</Button>
+          <Button className="mt-4 w-full bg-[#FF6A00] text-white hover:bg-orange-500" disabled={!golden || shipped} onClick={() => { setShipped(true); toast.success("Final shipment approved — booking freight"); }}>{shipped ? "✓ Final Shipment Approved" : golden ? "Approve Final Shipment" : "Approve golden sample first"}</Button>
         </section>
 
-        <section className="rounded-xl border border-action bg-card p-6 shadow-sm">
+        <section className="rounded-xl border border-orange-200 bg-white p-6 shadow-sm dark:border-orange-900 dark:bg-slate-900">
           <UserCheck className="size-8 text-primary" />
           <h2 className="mt-3 text-lg font-semibold text-primary">Book On-Site Sialkot Inspector</h2>
           <p className="text-3xl font-bold">$89 <span className="text-sm font-normal text-muted-foreground">/ visit</span></p>
           <ul className="mt-3 space-y-1 text-sm text-muted-foreground">
             <li>✓ AQL 2.5 random pull inspection</li><li>✓ GSM, stitch-density & measurement check</li><li>✓ Photo + video report within 24h</li><li>✓ Independent of the factory</li>
           </ul>
-          <Button className="mt-4 w-full" onClick={() => toast.success("Inspector request sent — Waqas K. assigned for tomorrow 10:00 PKT")}>Book Inspector — $89</Button>
+          <Button className="mt-4 w-full bg-[#FF6A00] text-white hover:bg-orange-500" onClick={() => toast.success("Inspector request sent — Waqas K. assigned for tomorrow 10:00 PKT")}>Book Inspector — $89</Button>
         </section>
+        </div>
       </main>
     </div>
   );

@@ -1,9 +1,9 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { BadgeCheck, Mail } from "lucide-react";
+import { BadgeCheck, Globe2, Mail, PackageCheck, ShieldCheck, TrendingUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { ThemeToggle } from "@/components/theme-toggle";
 import { Badge } from "@/components/ui/badge";
+import { MetricCard, PortalHeader, SpecProofBadge } from "@/components/portal-ui";
 
 export const Route = createFileRoute("/buyer")({
   head: () => ({ meta: [{ title: "Buyer Magic Link — KitFlow" }, { name: "description", content: "Global buyers sign in with a magic link." }, { property: "og:title", content: "Buyer Magic Link — KitFlow" }, { property: "og:description", content: "Passwordless buyer access." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
@@ -12,19 +12,38 @@ export const Route = createFileRoute("/buyer")({
 
 function Buyer() {
   return (
-    <div className="flex min-h-screen flex-col">
-      <header className="flex items-center justify-between border-b bg-card px-4 py-3">
-        <Link to="/" className="font-bold text-primary">KitFlow <span className="font-normal text-muted-foreground">/ SpecProof</span></Link>
-        <ThemeToggle />
-      </header>
-      <main className="grid flex-1 place-items-center px-4 py-8">
-        <div className="w-full max-w-md rounded-xl border bg-card p-8 shadow-sm">
-          <Mail className="size-8 text-primary" />
-          <h1 className="mt-4 text-2xl font-semibold text-primary">Door B — Global Buyer</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Your magic link from Apex Sportswear opens the order portal. No password, ever.</p>
-          <Input className="mt-6" placeholder="sourcing@yourbrand.co.uk" />
-          <Button asChild className="mt-3 w-full"><Link to="/portal">Enter →</Link></Button>
-          <Badge className="mt-4 bg-success text-success-foreground hover:bg-success/90"><BadgeCheck className="mr-1 size-4" />Every supplier is SpecProof-audited</Badge>
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-950">
+      <PortalHeader badge="Buyer Magic Link Portal" />
+      <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:py-12">
+        <div className="grid gap-8 lg:grid-cols-[1.05fr_0.95fr] lg:items-center">
+          <section>
+            <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#FF6A00]">Global sourcing, verified</p>
+            <h1 className="mt-3 max-w-xl text-4xl font-black tracking-tight text-slate-950 dark:text-white sm:text-5xl">Your Sialkot supply chain, in the clear.</h1>
+            <p className="mt-4 max-w-xl text-base leading-relaxed text-slate-600 dark:text-slate-300">Access product specs, live production milestones, and factory-floor proof from one private order link.</p>
+            <div className="mt-7 grid gap-3 sm:grid-cols-3">
+              <MetricCard title="Orders in Production" value="3" trend="On schedule" detail="Live tracking" icon={PackageCheck} />
+              <MetricCard title="GSM Pass Rate" value="98%" trend="+2.4% this week" detail="Verified batches" icon={ShieldCheck} />
+              <MetricCard title="Supplier Network" value="94/100" trend="Top 6%" detail="Sialkot trust score" icon={TrendingUp} />
+            </div>
+            <div className="mt-6 flex items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 dark:border-emerald-900 dark:bg-emerald-950/50">
+              <Globe2 className="size-5 shrink-0 text-emerald-700 dark:text-emerald-300" />
+              <p className="text-sm text-emerald-900 dark:text-emerald-100"><strong>Trade with confidence.</strong> Every supplier is SpecProof™ audited with verifiable production evidence.</p>
+            </div>
+          </section>
+          <section className="relative overflow-hidden rounded-2xl border border-slate-200 bg-white p-6 shadow-xl shadow-slate-900/5 dark:border-slate-800 dark:bg-slate-900 sm:p-8">
+            <div className="absolute inset-x-0 top-0 h-1 bg-linear-to-r from-[#FF6A00] via-orange-400 to-emerald-400" />
+            <Badge className="border border-orange-200 bg-orange-50 text-[#C94F00] hover:bg-orange-50 dark:border-orange-900 dark:bg-orange-950 dark:text-orange-300">DOOR B · PRIVATE BUYER ACCESS</Badge>
+            <Mail className="mt-5 size-8 text-[#FF6A00]" />
+            <h2 className="mt-4 text-2xl font-extrabold tracking-tight text-slate-950 dark:text-white">Welcome back, buyer</h2>
+            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Use your supplier invite to open the order portal. No password, ever.</p>
+            <label htmlFor="buyer-email" className="mt-6 block text-sm font-semibold">Business email</label>
+            <Input id="buyer-email" className="mt-2 h-11" type="email" placeholder="sourcing@yourbrand.co.uk" />
+            <Button asChild className="mt-3 h-11 w-full bg-[#FF6A00] font-bold text-white hover:bg-orange-500"><Link to="/portal">Open Buyer Portal <span aria-hidden="true">→</span></Link></Button>
+            <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t pt-4">
+              <SpecProofBadge>Audited suppliers</SpecProofBadge>
+              <span className="inline-flex items-center gap-1 text-xs text-slate-500 dark:text-slate-400"><BadgeCheck className="size-3.5 text-emerald-600" />Secure magic-link access</span>
+            </div>
+          </section>
         </div>
       </main>
     </div>

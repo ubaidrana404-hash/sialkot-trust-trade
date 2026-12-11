@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
-import { Calculator, Camera, FileDown, MessageCircle, Printer } from "lucide-react";
+import { Calculator, Camera, FileDown, MessageCircle, Printer, PackageCheck, ShieldCheck, Banknote } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -11,6 +11,7 @@ import { ProofGallery } from "@/components/proof-gallery";
 import { ordersQuery } from "@/lib/kitflow-queries";
 import { CameraProof } from "@/components/camera-proof";
 import { calcMargin, type MarginInput } from "@/lib/kitflow-data";
+import { MetricCard, OrderMilestones, ProductThumbnail, SpecProofBadge } from "@/components/portal-ui";
 
 export const specs = [
   { en: "Fabric: 420 GSM Fleece (80/20 cotton-poly)", ur: "فیبرک: 420 جی ایس ایم فلیس" },
@@ -43,27 +44,33 @@ export function OrdersTab() {
   return (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
-        <h1 className="text-2xl font-semibold text-primary">Orders, Urdu Sheets & Live Quality Proof</h1>
+        <div><p className="text-xs font-bold uppercase tracking-[0.16em] text-[#FF6A00]">Production assurance</p><h1 className="mt-1 text-2xl font-extrabold tracking-tight text-slate-950 dark:text-white">Orders, Urdu Sheets & Live Quality Proof</h1></div>
         <div className="flex flex-wrap gap-2">
           <Button asChild><a href={`https://wa.me/?text=${waText}`} target="_blank" rel="noreferrer"><MessageCircle className="mr-1 size-4" />Send to Ustad on WhatsApp</a></Button>
           <Button variant="outline" onClick={() => setCalc(true)}><Calculator className="mr-1 size-4" />1-Click Export Docs & Margin</Button>
           <Button variant="outline" onClick={() => window.print()}><Printer className="mr-1 size-4" />Print</Button>
-          <Button onClick={() => setCam(true)}><Camera className="mr-1 size-4" />Live Quality Proof</Button>
+          <Button className="bg-[#FF6A00] text-white hover:bg-orange-500" onClick={() => setCam(true)}><Camera className="mr-1 size-4" />Upload GSM Proof</Button>
         </div>
+      </div>
+      <div className="mt-5 grid gap-3 sm:grid-cols-3 print:hidden">
+        <MetricCard title="Orders in Production" value="3" trend="2 on schedule" detail="Active order book" icon={PackageCheck} />
+        <MetricCard title="GSM Pass Rate" value="98%" trend="+2.4% this week" detail="Latest QC batches" icon={ShieldCheck} />
+        <MetricCard title="Karigar Payouts" value="$12.8k" trend="On track" detail="Paid this month" icon={Banknote} />
       </div>
       <article className="mt-6 max-w-4xl rounded-xl border bg-card p-6 shadow-sm print:mt-0 print:border-0 print:shadow-none">
         <header className="flex items-start justify-between border-b pb-4">
-          <div><p className="text-xs uppercase tracking-wider text-muted-foreground">Job Sheet · جاب شیٹ</p><h2 className="text-2xl font-bold text-primary">Order #KF-104</h2><p className="text-sm tabular-nums">500 × Heavyweight Puff-Print Hoodies (420 GSM)</p><p className="text-xs text-muted-foreground">Buyer: Concrete Saints, Brooklyn · Apex Sportswear, Sialkot</p></div>
+          <div><p className="text-xs uppercase tracking-wider text-muted-foreground">Digital Maker Sheet · جاب شیٹ</p><h2 className="text-2xl font-bold text-primary">Order #KF-104</h2><p className="text-sm tabular-nums">500 × Heavyweight Puff-Print Hoodies (420 GSM)</p><p className="text-xs text-muted-foreground">Buyer: Concrete Saints, Brooklyn · Apex Sportswear, Sialkot</p><div className="mt-2"><SpecProofBadge>Proof collection active</SpecProofBadge></div></div>
           <QRCodeSVG value="https://kitflow.com/jobs/KF-104" size={88} />
         </header>
+        <div className="my-5 rounded-xl bg-slate-50 p-4 dark:bg-slate-950 print:hidden"><div className="mb-4 flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-bold">Order milestones</h3><span className="text-xs font-semibold text-[#FF6A00]">GSM Lab QC · in progress</span></div><OrderMilestones active={2} /></div>
         <div className="mt-4 grid gap-6 md:grid-cols-[minmax(0,1fr)_auto]">
           <table className="w-full text-sm">
             <thead><tr className="border-b text-left text-xs text-muted-foreground"><th className="py-2">English spec</th><th className="py-2 text-right font-urdu">اردو ہدایات</th></tr></thead>
             <tbody>{specs.map((s) => <tr key={s.en} className="border-b last:border-0"><td className="py-2 pr-4">{s.en}</td><td dir="rtl" className="py-2 text-right font-urdu text-base leading-loose">{s.ur}</td></tr>)}</tbody>
           </table>
           <div className="flex gap-2 md:flex-col">
-            <figure className="rounded-lg border p-2 text-center"><HoodieSvg /><figcaption className="text-xs">Front · سامنے</figcaption></figure>
-            <figure className="rounded-lg border p-2 text-center"><HoodieSvg back /><figcaption className="text-xs">Back · پیچھے</figcaption></figure>
+            <figure className="rounded-lg border bg-white p-2 text-center dark:bg-slate-900"><ProductThumbnail productId="p1" /><figcaption className="mt-2 text-xs">Front · سامنے</figcaption></figure>
+            <figure className="rounded-lg border bg-white p-2 text-center dark:bg-slate-900"><HoodieSvg back /><figcaption className="text-xs">Back · پیچھے</figcaption></figure>
           </div>
         </div>
         <p className="mt-4 text-xs text-muted-foreground">QC: GSM photo proof required before cutting and before packing. · کٹنگ اور پیکنگ سے پہلے جی ایس ایم کی تصویر لازمی ہے۔</p>

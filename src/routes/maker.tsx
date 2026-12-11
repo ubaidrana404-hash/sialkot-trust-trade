@@ -1,15 +1,15 @@
-import { createFileRoute, Link, useRouter, type ErrorComponentProps } from "@tanstack/react-router";
+import { createFileRoute, useRouter, type ErrorComponentProps } from "@tanstack/react-router";
 import { useState } from "react";
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { BadgeCheck, Camera, Factory } from "lucide-react";
+import { Camera, Factory, PackageCheck, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { CameraProof } from "@/components/camera-proof";
-import { ThemeToggle } from "@/components/theme-toggle";
-import { acceptJob, setMachinesFree } from "@/lib/kitflow.functions";
+import { MetricCard, PortalHeader, SpecProofBadge } from "@/components/portal-ui";
+import { acceptJob, completeJob, setMachinesFree } from "@/lib/kitflow.functions";
 import { makerPortalQuery } from "@/lib/kitflow-queries";
 
 export const Route = createFileRoute("/maker")({
@@ -22,48 +22,60 @@ export const Route = createFileRoute("/maker")({
 
 function MakerError({ reset }: ErrorComponentProps) {
   const router = useRouter();
-  return <div className="p-8 text-center"><p>Couldn't load your jobs.</p><Button className="mt-3" onClick={() => { void router.invalidate(); reset(); }}>Try again</Button></div>;
+  return <div className="min-h-screen bg-slate-50 dark:bg-slate-950"><PortalHeader badge="Karigar Production Floor" /><div className="p-8 text-center"><p>Couldn't load your jobs.</p><Button className="mt-3" onClick={() => { void router.invalidate(); reset(); }}>Try again</Button></div></div>;
 }
 
 function Maker() {
   const { data } = useSuspenseQuery(makerPortalQuery());
   const qc = useQueryClient();
-  const [cam, setCam] = useState<string | null>(null);
   const setFreeFn = useServerFn(setMachinesFree);
   const acceptFn = useServerFn(acceptJob);
+  const completeFn = useServerFn(completeJob);
   const refresh = () => qc.invalidateQueries({ queryKey: ["maker-portal"] });
   const toggle = useMutation({ mutationFn: setFreeFn, onSettled: refresh, onError: () => toast.error("Couldn't save. Try again.") });
   const accept = useMutation({ mutationFn: acceptFn, onSuccess: () => toast.success("Job accepted · کام قبول"), onSettled: refresh, onError: () => toast.error("Couldn't accept. Try again.") });
+  const complete = useMutation({ mutationFn: completeFn, onSuccess: () => toast.success("Batch completed · بیچ مکمل"), onSettled: refresh, onError: (error) => toast.error(error.message || "Couldn't complete the batch. Try again.") });
   const [pendingFree, setPendingFree] = useState<boolean | null>(null);
+  const [cam, setCam] = useState<string | null>(null);
   const free = toggle.isPending && pendingFree !== null ? pendingFree : data.maker.machines_free;
   return (
-    <div className="mx-auto min-h-screen max-w-md px-4 py-6">
-      <div className="flex items-center justify-between"><Link to="/" className="text-sm text-muted-foreground">← KitFlow</Link><div className="flex items-center gap-2"><ThemeToggle /><Badge className="bg-success text-success-foreground"><BadgeCheck className="mr-1 size-3.5" />Verified Franking {data.maker.franking_score}/100</Badge></div></div>
-      <h1 className="mt-4 flex items-center gap-2 text-xl font-semibold text-primary"><Factory className="size-5" />{data.maker.name}</h1>
-      <p className="font-urdu text-sm text-muted-foreground" dir="rtl">اگوکی روڈ، سیالکوٹ</p>
-      <label className={`mt-5 flex cursor-pointer items-center justify-between rounded-2xl p-5 transition ${free ? "bg-action text-action-foreground" : "bg-muted text-muted-foreground"}`}>
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-950">
+      <PortalHeader badge="Karigar Production Floor" />
+      <main className="mx-auto max-w-5xl px-4 py-6 sm:px-6 lg:py-8">
+      <div className="flex flex-wrap items-end justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-[0.16em] text-[#FF6A00]">Door C · Maker workspace</p><h1 className="mt-1 flex items-center gap-2 text-2xl font-extrabold tracking-tight text-slate-950 dark:text-white"><Factory className="size-5 text-[#FF6A00]" />{data.maker.name}</h1><p className="font-urdu text-sm text-slate-500 dark:text-slate-400" dir="rtl">اگوکی روڈ، سیالکوٹ</p></div><SpecProofBadge>Verified franking · {data.maker.franking_score}/100</SpecProofBadge></div>
+      <div className="mt-5 grid gap-3 sm:grid-cols-3">
+        <MetricCard title="Incoming Job Sheets" value={`${data.jobs.length}`} trend="Live queue" detail="Assigned by exporters" icon={PackageCheck} />
+        <MetricCard title="Daily Capacity" value={`${data.maker.capacity_per_day}`} trend={free ? "Machines available" : "Machines busy"} detail="Pieces per day" icon={Factory} />
+        <MetricCard title="Franking Score" value={`${data.maker.franking_score}/100`} trend="Verified" detail="Production trust score" icon={ShieldCheck} />
+      </div>
+      <label className={`mt-5 flex cursor-pointer items-center justify-between rounded-2xl border p-5 transition ${free ? "border-emerald-300 bg-emerald-50 text-emerald-950 dark:border-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-100" : "border-slate-200 bg-white text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300"}`}>
         <div><p className="text-lg font-bold">{free ? "Machines Free Today" : "Machines Busy"}</p><p className="text-sm opacity-90">Capacity: {data.maker.capacity_per_day} pcs/day</p><p className="font-urdu text-sm" dir="rtl">{free ? "آج مشینیں فارغ ہیں" : "آج مشینیں مصروف ہیں"}</p></div>
         <Switch checked={free} onCheckedChange={(v) => { setPendingFree(v); toggle.mutate({ data: { free: v } }); }} aria-label="Machines free today" className="scale-150" />
       </label>
-      <h2 className="mt-6 text-sm font-semibold">Incoming job sheets · <span className="font-urdu">نئے کام</span></h2>
-      <div className="mt-3 space-y-3">
+      <div className="mt-7 flex items-center justify-between gap-3"><h2 className="text-lg font-extrabold text-slate-950 dark:text-white">Incoming job sheets · <span className="font-urdu">نئے کام</span></h2><span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{data.jobs.length} open assignments</span></div>
+      <div className="mt-3 grid gap-4 lg:grid-cols-2">
         {data.jobs.map((j) => {
           const accepted = j.status === "accepted";
+          const completed = j.status === "completed";
+          const orderCode = j.order_code ?? j.code;
           return (
-            <div key={j.id} className="rounded-xl border bg-card p-4 shadow-sm">
-              <div className="flex items-center justify-between text-xs text-muted-foreground"><span>#{j.code} · {j.from_company}</span><span className="font-semibold text-primary">{j.pay}</span></div>
+            <div key={j.id} className="relative overflow-hidden rounded-xl border border-slate-200 bg-white p-5 shadow-sm transition hover:shadow-md dark:border-slate-800 dark:bg-slate-900">
+              <div className="absolute inset-x-0 top-0 h-1 bg-linear-to-r from-[#FF6A00] to-emerald-400" />
+              <div className="flex items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400"><span>#{j.code} · {j.from_company}</span><Badge className={completed ? "border-0 bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300" : accepted ? "border-0 bg-orange-50 text-orange-800 dark:bg-orange-950 dark:text-orange-300" : ""}>{completed ? "Batch complete" : accepted ? "In production" : "New assignment"}</Badge></div>
+              <div className="mt-3 flex items-start justify-between gap-3"><p className="text-base font-bold text-slate-950 dark:text-white">{j.task_en}</p><span className="shrink-0 rounded-lg bg-slate-100 px-2.5 py-1 text-sm font-extrabold text-slate-900 tabular-nums dark:bg-slate-800 dark:text-white">{j.pay}</span></div>
               <p dir="rtl" className="mt-2 font-urdu text-base leading-loose">{j.task_ur}</p>
-              <p className="text-xs text-muted-foreground">{j.task_en}</p>
-              <p dir="rtl" className="font-urdu text-xs text-warning">آخری تاریخ: {j.due_ur}</p>
+              <p dir="rtl" className="mt-1 font-urdu text-xs text-amber-700 dark:text-amber-300">آخری تاریخ: {j.due_ur}</p>
               <div className="mt-3 grid grid-cols-2 gap-2">
-                <Button size="lg" disabled={accepted || accept.isPending} onClick={() => accept.mutate({ data: { id: j.id } })}>{accepted ? "✓ Accepted · قبول شدہ" : "قبول · Accept"}</Button>
-                <Button size="lg" variant="outline" onClick={() => setCam(j.code)}><Camera className="mr-1 size-4" />Proof</Button>
+                <Button size="lg" className="bg-[#FF6A00] text-white hover:bg-orange-500" disabled={accepted || completed || accept.isPending} onClick={() => accept.mutate({ data: { id: j.id } })}>{accepted || completed ? "✓ Accepted · قبول شدہ" : "قبول · Accept"}</Button>
+                <Button size="lg" variant="outline" disabled={completed} onClick={() => setCam(orderCode)}><Camera className="mr-1 size-4" />Upload GSM Proof</Button>
               </div>
+              {accepted && <Button size="lg" variant="outline" className="mt-2 w-full border-emerald-300 text-emerald-800 hover:bg-emerald-50 dark:border-emerald-800 dark:text-emerald-300 dark:hover:bg-emerald-950" disabled={complete.isPending} onClick={() => complete.mutate({ data: { id: j.id } })}>{complete.isPending ? "Verifying GSM proof…" : "Mark Batch Complete"}</Button>}
             </div>
           );
         })}
       </div>
       <CameraProof open={cam !== null} onOpenChange={(o) => !o && setCam(null)} orderCode={cam ?? "KF-104"} />
+      </main>
     </div>
   );
 }

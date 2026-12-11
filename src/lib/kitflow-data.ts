@@ -33,6 +33,15 @@ export const products: Product[] = [
   { id: "p6", name: "Pump Cover Tee", category: "Gymwear", usd: 4.9, moq: 200, options: [{ label: "220 GSM Cotton", usd: 0 }, { label: "280 GSM Acid Wash", usd: 1.4 }] },
 ];
 
+export const productImages: Record<string, { src: string; alt: string; label: string; tier: string }> = {
+  p1: { src: "https://images.unsplash.com/photo-1556821840-3a63f95609a7?auto=format&fit=crop&w=1000&q=85", alt: "Premium heavyweight sportswear hoodie", label: "280–400 GSM", tier: "500+ pcs" },
+  p2: { src: "https://images.unsplash.com/photo-1551028719-00167b16eac5?auto=format&fit=crop&w=1000&q=85", alt: "Crafted black leather biker jacket", label: "Genuine leather", tier: "500+ pcs" },
+  p3: { src: "https://images.unsplash.com/photo-1506629905607-d9c297d49d7d?auto=format&fit=crop&w=1000&q=85", alt: "Performance training apparel", label: "240 GSM", tier: "500+ pcs" },
+  p4: { src: "https://images.unsplash.com/photo-1517438322307-e67111335449?auto=format&fit=crop&w=1000&q=85", alt: "Boxing and combat sports training gear", label: "12 oz · Cowhide", tier: "500+ pcs" },
+  p5: { src: "https://images.unsplash.com/photo-1574629810360-7efbbe195018?auto=format&fit=crop&w=1000&q=85", alt: "Football teamwear ready for custom production", label: "Custom team kits", tier: "500+ pcs" },
+  p6: { src: "https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?auto=format&fit=crop&w=1000&q=85", alt: "Premium cotton compression training tee", label: "220–280 GSM", tier: "500+ pcs" },
+};
+
 export type MarginInput = { qty: number; fabricPerPc: number; cmtPerPc: number; printPerPc: number; freightTotal: number; sellPerPc: number };
 export function calcMargin(m: MarginInput) {
   const cost = m.qty * (m.fabricPerPc + m.cmtPerPc + m.printPerPc) + m.freightTotal;
