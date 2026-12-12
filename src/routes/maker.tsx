@@ -11,8 +11,8 @@ import { CameraProof } from "@/components/camera-proof";
 import { PortalActionToolbar } from "@/components/portal-action-toolbar";
 import { MetricCard, PortalHeader, SpecProofBadge } from "@/components/portal-ui";
 import { UrduTranslator } from "@/components/urdu-translator";
-import type { MakerSheetSpec } from "@/components/product-customizer";
-import { GARMENT_VIEWS } from "@/lib/garment-views";
+import { MakerSheetViews, type MakerSheetSpec } from "@/components/product-customizer";
+import { GARMENT_VIEWS, type GarmentView } from "@/lib/garment-views";
 import type { TechPackDetails } from "@/lib/tech-pack-pdf";
 import { acceptJob, completeJob, setMachinesFree } from "@/lib/kitflow.functions";
 import { makerPortalQuery } from "@/lib/kitflow-queries";
@@ -213,6 +213,8 @@ function Maker() {
               Sample sizes S–XXL: {Object.values(incomingSheet.sizeBreakdown).join(" / ")} · Labor
               estimate: PKR {incomingSheet.laborPkr.toLocaleString()} / pc
             </p>
+            <h3 className="mt-4 font-bold">Customized garment views · mockup placements</h3>
+            <MakerSheetViews sheet={incomingSheet} />
             {incomingSheet.techPack && (
               <section className="mt-4 rounded-lg border border-orange-200 bg-orange-50/60 p-4 dark:border-orange-950 dark:bg-orange-950/20">
                 <h3 className="font-bold">Tech Pack PDF · factory specifications</h3>
@@ -252,6 +254,11 @@ function Maker() {
                   <p className="text-sm sm:col-span-2">
                     <strong>Factory notes · تیاری اور سلائی کی ہدایات:</strong>{" "}
                     {incomingSheet.techPack.instructions.join(" · ") || "See extracted source text"}
+                  </p>
+                  <p className="text-sm sm:col-span-2">
+                    <strong>Measurements · لباس کی پیمائش:</strong>{" "}
+                    {incomingSheet.techPack.measurements.join(" · ") ||
+                      "Not supplied in source PDF"}
                   </p>
                 </div>
                 <p className="mt-3 font-urdu text-sm leading-loose" dir="rtl" lang="ur-PK">
@@ -413,6 +420,7 @@ function normalizeMakerSheet(value: unknown): MakerSheetSpec | null {
   if (typeof value !== "object" || value === null) return null;
   const sheet = value as {
     sku?: unknown;
+    garmentId?: unknown;
     product?: unknown;
     brand?: unknown;
     primary?: unknown;
@@ -426,7 +434,9 @@ function normalizeMakerSheet(value: unknown): MakerSheetSpec | null {
     logoSize?: unknown;
     logoPositionX?: unknown;
     logoPositionY?: unknown;
+    logoRotation?: unknown;
     logoSurface?: unknown;
+    logoPlacements?: unknown;
     customizeSleeves?: unknown;
     sleeveStyle?: unknown;
     sleeveColor?: unknown;
@@ -454,6 +464,29 @@ function normalizeMakerSheet(value: unknown): MakerSheetSpec | null {
     color !== null &&
     typeof (color as { hex?: unknown }).hex === "string" &&
     typeof (color as { pantone?: unknown }).pantone === "string";
+  const isLogoViewSpec = (
+    candidate: unknown,
+  ): candidate is MakerSheetSpec["logoPlacements"][GarmentView] =>
+    typeof candidate === "object" &&
+    candidate !== null &&
+    [
+      "Left Chest",
+      "Center Chest",
+      "Sleeve",
+      "Back",
+      "Left Sleeve",
+      "Right Sleeve",
+      "Right Side",
+      "Left Side",
+    ].includes(String((candidate as { placement?: unknown }).placement)) &&
+    typeof (candidate as { x?: unknown }).x === "number" &&
+    Number.isFinite((candidate as { x: number }).x) &&
+    typeof (candidate as { y?: unknown }).y === "number" &&
+    Number.isFinite((candidate as { y: number }).y) &&
+    typeof (candidate as { size?: unknown }).size === "number" &&
+    Number.isFinite((candidate as { size: number }).size) &&
+    typeof (candidate as { rotation?: unknown }).rotation === "number" &&
+    Number.isFinite((candidate as { rotation: number }).rotation);
   const isTechPackDetails = (candidate: unknown): candidate is TechPackDetails => {
     if (typeof candidate !== "object" || candidate === null) return false;
     const details = candidate as Record<string, unknown>;
@@ -466,6 +499,7 @@ function normalizeMakerSheet(value: unknown): MakerSheetSpec | null {
       (typeof details.fabric === "string" || details.fabric === null) &&
       (typeof details.gsm === "string" || details.gsm === null) &&
       isStringArray(details.colors) &&
+      (details.measurements === undefined || isStringArray(details.measurements)) &&
       typeof quantities === "object" &&
       quantities !== null &&
       Object.values(quantities).every(
@@ -494,6 +528,8 @@ function normalizeMakerSheet(value: unknown): MakerSheetSpec | null {
       "Back",
       "Left Sleeve",
       "Right Sleeve",
+      "Right Side",
+      "Left Side",
       "Back Neck",
     ].includes(String(sheet.logoPlacement)) ||
     typeof sizes !== "object" ||
@@ -512,11 +548,73 @@ function normalizeMakerSheet(value: unknown): MakerSheetSpec | null {
     typeof candidate === "string" && options.some((option) => option === candidate);
   const optionalColor = (candidate: unknown, fallback: { hex: string; pantone: string }) =>
     colorSpec(candidate) ? candidate : fallback;
+  const logoSurface = isOneOf(sheet.logoSurface, GARMENT_VIEWS)
+    ? sheet.logoSurface
+    : sheet.logoPlacement === "Back"
+      ? "Back"
+      : "Front";
+  const fallbackLogoPlacements: MakerSheetSpec["logoPlacements"] = {
+    Front: { placement: "Left Chest", x: -0.2, y: 0.36, size: 38, rotation: 0 },
+    "Right Side": { placement: "Right Side", x: 0, y: 0.12, size: 38, rotation: 0 },
+    Back: { placement: "Back", x: 0, y: 0.3, size: 38, rotation: 0 },
+    "Left Side": { placement: "Left Side", x: 0, y: 0.12, size: 38, rotation: 0 },
+    "Left Sleeve": { placement: "Left Sleeve", x: 0, y: 0.25, size: 38, rotation: 0 },
+    "Right Sleeve": { placement: "Right Sleeve", x: 0, y: 0.25, size: 38, rotation: 0 },
+  };
+  const providedLogoPlacements = sheet.logoPlacements;
+  const providedLogoPlacementRecord =
+    typeof providedLogoPlacements === "object" && providedLogoPlacements !== null
+      ? (providedLogoPlacements as Record<string, unknown>)
+      : null;
+  const logoPlacements =
+    providedLogoPlacementRecord &&
+    GARMENT_VIEWS.every((view) => isLogoViewSpec(providedLogoPlacementRecord[view]))
+      ? (providedLogoPlacements as MakerSheetSpec["logoPlacements"])
+      : {
+          ...fallbackLogoPlacements,
+          [logoSurface]: {
+            ...fallbackLogoPlacements[logoSurface],
+            placement:
+              sheet.logoPlacement === "Back Neck"
+                ? "Back"
+                : (sheet.logoPlacement as MakerSheetSpec["logoPlacement"]),
+            x:
+              typeof sheet.logoPositionX === "number" && Number.isFinite(sheet.logoPositionX)
+                ? sheet.logoPositionX
+                : 0,
+            y:
+              typeof sheet.logoPositionY === "number" && Number.isFinite(sheet.logoPositionY)
+                ? sheet.logoPositionY
+                : 0,
+            size:
+              typeof sheet.logoSize === "number" && Number.isFinite(sheet.logoSize)
+                ? sheet.logoSize
+                : 38,
+            rotation:
+              typeof sheet.logoRotation === "number" && Number.isFinite(sheet.logoRotation)
+                ? sheet.logoRotation
+                : 0,
+          },
+        };
   const primary = sheet.primary;
   const trim = sheet.trim;
   const accent = sheet.accent;
+  const techPack = isTechPackDetails(sheet.techPack)
+    ? { ...sheet.techPack, measurements: sheet.techPack.measurements ?? [] }
+    : null;
   return {
     sku: sheet.sku,
+    garmentId:
+      typeof sheet.garmentId === "string" &&
+      ["football", "hoodie", "compression", "track"].includes(sheet.garmentId)
+        ? sheet.garmentId
+        : /hoodie|sweatshirt/i.test(sheet.product)
+          ? "hoodie"
+          : /track jacket/i.test(sheet.product)
+            ? "track"
+            : /compression/i.test(sheet.product)
+              ? "compression"
+              : "football",
     product: sheet.product,
     brand: sheet.brand,
     primary,
@@ -542,11 +640,12 @@ function normalizeMakerSheet(value: unknown): MakerSheetSpec | null {
       typeof sheet.logoPositionY === "number" && Number.isFinite(sheet.logoPositionY)
         ? sheet.logoPositionY
         : 0.36,
-    logoSurface: isOneOf(sheet.logoSurface, ["Front", "Back"])
-      ? sheet.logoSurface
-      : sheet.logoPlacement === "Back"
-        ? "Back"
-        : "Front",
+    logoRotation:
+      typeof sheet.logoRotation === "number" && Number.isFinite(sheet.logoRotation)
+        ? sheet.logoRotation
+        : 0,
+    logoSurface,
+    logoPlacements,
     customizeSleeves: typeof sheet.customizeSleeves === "boolean" ? sheet.customizeSleeves : false,
     sleeveStyle: isOneOf(sheet.sleeveStyle, [
       "Short Sleeve",
@@ -593,6 +692,6 @@ function normalizeMakerSheet(value: unknown): MakerSheetSpec | null {
     sizeBreakdown: sizes as Record<string, number>,
     fobUsd: sheet.fobUsd,
     laborPkr: sheet.laborPkr,
-    techPack: isTechPackDetails(sheet.techPack) ? sheet.techPack : null,
+    techPack,
   };
 }

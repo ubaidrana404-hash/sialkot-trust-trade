@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { ArrowRight, Download, FileUp, Printer, X } from "lucide-react";
+import { useEffect, useState } from "react";
+import { ArrowRight, Download, FileUp, Link2, Printer, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -15,6 +15,13 @@ import { Switch } from "@/components/ui/switch";
 import { GarmentStudio3D } from "@/components/garment-studio-3d";
 import { GARMENT_VIEWS, type GarmentSurface, type GarmentView } from "@/lib/garment-views";
 import type { TechPackDetails } from "@/lib/tech-pack-pdf";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 
 type MaterialOption = {
   label: string;
@@ -32,9 +39,26 @@ type Garment = {
 };
 
 type ColorSpec = { hex: string; pantone: string };
+type LogoPlacementName =
+  | "Left Chest"
+  | "Center Chest"
+  | "Sleeve"
+  | "Back"
+  | "Left Sleeve"
+  | "Right Sleeve"
+  | "Right Side"
+  | "Left Side";
+type LogoViewSpec = {
+  placement: LogoPlacementName;
+  x: number;
+  y: number;
+  size: number;
+  rotation: number;
+};
 
 export type MakerSheetSpec = {
   sku: string;
+  garmentId: string;
   product: string;
   brand: string;
   primary: ColorSpec;
@@ -43,12 +67,14 @@ export type MakerSheetSpec = {
   material: string;
   gsm: string;
   stitching: string;
-  logoPlacement: (typeof logoPlacements)[number];
+  logoPlacement: LogoPlacementName;
   logoDataUrl: string | null;
   logoSize: number;
   logoPositionX: number;
   logoPositionY: number;
+  logoRotation: number;
   logoSurface: GarmentSurface;
+  logoPlacements: Record<GarmentView, LogoViewSpec>;
   customizeSleeves: boolean;
   sleeveStyle: SleeveStyle;
   sleeveColor: ColorSpec;
@@ -219,6 +245,8 @@ const logoPlacements = [
   "Back",
   "Left Sleeve",
   "Right Sleeve",
+  "Right Side",
+  "Left Side",
 ] as const;
 const sleeveStyles: SleeveStyle[] = ["Short Sleeve", "Raglan Sleeve", "Long Sleeve", "Sleeveless"];
 const panelStyles: PanelStyle[] = ["Side Mesh Panels", "Shoulder Yoke", "Chest Color-Block"];
@@ -229,6 +257,8 @@ const stripeStyles: StripeStyle[] = [
   "Double Cuff Stripes",
 ];
 const sizeBreakdown = { S: 2, M: 4, L: 5, XL: 5, XXL: 2 };
+const minOrderQuantity = 50;
+const estimatedLeadTime = "7–10 days after artwork approval";
 const urduFactoryReplacements: [RegExp, string][] = [
   [/4[- ]needle/gi, "چار سوئی کی سلائی"],
   [/overlock/gi, "اوورلاک سلائی"],
@@ -239,6 +269,11 @@ const urduFactoryReplacements: [RegExp, string][] = [
   [/hem/gi, "کنارہ موڑ کر سلائی"],
   [/left chest/gi, "بائیں سینے پر"],
   [/right chest/gi, "دائیں سینے پر"],
+  [/left side/gi, "بائیں جانب"],
+  [/right side/gi, "دائیں جانب"],
+  [/left sleeve/gi, "بائیں آستین"],
+  [/right sleeve/gi, "دائیں آستین"],
+  [/cutting/gi, "کپڑا کاٹنے"],
   [/sleeve/gi, "آستین"],
   [/embroidery/gi, "کڑھائی"],
   [/print/gi, "پرنٹنگ"],
@@ -281,6 +316,95 @@ function getColorSpec(hex: string): ColorSpec {
 function newSku() {
   const suffix = Math.floor(Math.random() * 9000) + 1000;
   return `KF-${new Date().toISOString().slice(2, 10).replaceAll("-", "")}-${suffix}`;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+function isShareableMakerSheet(value: unknown): value is MakerSheetSpec {
+  if (!isRecord(value) || !isRecord(value.logoPlacements)) return false;
+  const isColor = (candidate: unknown) =>
+    isRecord(candidate) &&
+    typeof candidate.hex === "string" &&
+    /^#[0-9a-f]{6}$/i.test(candidate.hex) &&
+    typeof candidate.pantone === "string";
+  const isLogoSpec = (candidate: unknown) =>
+    isRecord(candidate) &&
+    logoPlacements.some((placement) => placement === candidate.placement) &&
+    typeof candidate.x === "number" &&
+    Number.isFinite(candidate.x) &&
+    Math.abs(candidate.x) <= 1.1 &&
+    typeof candidate.y === "number" &&
+    Number.isFinite(candidate.y) &&
+    typeof candidate.size === "number" &&
+    candidate.size >= 16 &&
+    candidate.size <= 120 &&
+    typeof candidate.rotation === "number" &&
+    Number.isFinite(candidate.rotation) &&
+    candidate.rotation >= -180 &&
+    candidate.rotation <= 180;
+  const isStringArray = (candidate: unknown) =>
+    Array.isArray(candidate) && candidate.every((item) => typeof item === "string");
+  const isTechPack = (candidate: unknown) =>
+    candidate === null ||
+    (isRecord(candidate) &&
+      typeof candidate.sourceFile === "string" &&
+      (typeof candidate.garmentType === "string" || candidate.garmentType === null) &&
+      (typeof candidate.fabric === "string" || candidate.fabric === null) &&
+      (typeof candidate.gsm === "string" || candidate.gsm === null) &&
+      isStringArray(candidate.colors) &&
+      isStringArray(candidate.measurements) &&
+      isRecord(candidate.sizeBreakdown) &&
+      Object.values(candidate.sizeBreakdown).every(
+        (quantity) => typeof quantity === "number" && Number.isSafeInteger(quantity),
+      ) &&
+      isStringArray(candidate.placements) &&
+      isStringArray(candidate.instructions) &&
+      typeof candidate.rawText === "string");
+  return (
+    typeof value.sku === "string" &&
+    typeof value.garmentId === "string" &&
+    typeof value.product === "string" &&
+    typeof value.brand === "string" &&
+    GARMENT_VIEWS.every((view) => isLogoSpec(value.logoPlacements[view])) &&
+    isColor(value.primary) &&
+    isColor(value.trim) &&
+    isColor(value.accent) &&
+    isColor(value.sleeveColor) &&
+    isColor(value.cuffColor) &&
+    isColor(value.panelColor) &&
+    isColor(value.stripeColor) &&
+    typeof value.material === "string" &&
+    typeof value.gsm === "string" &&
+    typeof value.stitching === "string" &&
+    typeof value.addLogo === "boolean" &&
+    typeof value.addBackPrint === "boolean" &&
+    typeof value.backName === "string" &&
+    typeof value.backNumber === "string" &&
+    GARMENT_VIEWS.some((view) => view === value.view) &&
+    GARMENT_VIEWS.some((view) => view === value.logoSurface) &&
+    Array.isArray(value.viewSpecs) &&
+    value.viewSpecs.every(
+      (view) => typeof view === "string" && GARMENT_VIEWS.some((knownView) => knownView === view),
+    ) &&
+    isRecord(value.sizeBreakdown) &&
+    Object.values(value.sizeBreakdown).every(
+      (quantity) => typeof quantity === "number" && Number.isSafeInteger(quantity),
+    ) &&
+    typeof value.fobUsd === "number" &&
+    Number.isFinite(value.fobUsd) &&
+    typeof value.laborPkr === "number" &&
+    Number.isFinite(value.laborPkr) &&
+    typeof value.logoSize === "number" &&
+    typeof value.logoPositionX === "number" &&
+    typeof value.logoPositionY === "number" &&
+    typeof value.logoRotation === "number" &&
+    isTechPack(value.techPack) &&
+    (value.logoDataUrl === null ||
+      (typeof value.logoDataUrl === "string" &&
+        /^data:image\/(?:png|jpeg|svg\+xml);base64,/i.test(value.logoDataUrl)))
+  );
 }
 
 function ColorControl({
@@ -335,8 +459,13 @@ function formatSheetText(sheet: MakerSheetSpec) {
     `SIALKOT MAKER SHEET · ${sheet.sku}`,
     `Product: ${sheet.product} · 2D views: ${sheet.viewSpecs.join(" and ")}`,
     `Brand: ${sheet.brand || "Unbranded sample"} · logo: ${sheet.addLogo ? `${sheet.logoPlacement} at X ${sheet.logoPositionX.toFixed(2)} / Y ${sheet.logoPositionY.toFixed(2)} on ${sheet.logoSurface}${sheet.logoDataUrl ? ` · uploaded artwork · ${sheet.logoSize}px` : " · brand text"}` : "not requested"}`,
+    ...GARMENT_VIEWS.map((view) => {
+      const logo = sheet.logoPlacements[view];
+      return `${view} logo placement: ${sheet.addLogo ? `${logo.placement} · X ${logo.x.toFixed(2)} / Y ${logo.y.toFixed(2)} · ${logo.size}px · ${logo.rotation}°` : "not requested"}`;
+    }),
     `Back name and number: ${sheet.addBackPrint ? `${sheet.backName || "—"} / ${sheet.backNumber || "—"}` : "not requested"}`,
     `Material: ${sheet.material} · Fabric GSM: ${sheet.gsm}`,
+    `Garment measurements: ${sheet.techPack?.measurements.join(" | ") || "Not supplied; confirm graded measurements with factory."}`,
     `Sleeve customization: ${sheet.customizeSleeves ? `${sheet.sleeveStyle} · sleeve ${sheet.sleeveColor.hex}` : "off"} · cuff ${sheet.cuffColor.hex}`,
     `Cut-and-sew panels: ${sheet.addPanels ? `${sheet.panelStyle} · ${sheet.panelColor.hex}` : "off"}`,
     `Stripes / piping: ${sheet.addStripes ? `${sheet.stripeStyle} · ${sheet.stripeColor.hex} · ${sheet.stripeWidth === 3 ? "Thin Piping" : "Bold Stripe"}` : "off"}`,
@@ -345,6 +474,7 @@ function formatSheetText(sheet: MakerSheetSpec) {
     `Colors: Body ${sheet.primary.hex} / approx. Pantone ${sheet.primary.pantone}; Collar/cuff ${sheet.trim.hex} / approx. Pantone ${sheet.trim.pantone}`,
     `Sizes (S / M / L / XL / XXL): ${Object.values(sheet.sizeBreakdown).join(" / ")}`,
     `Estimated FOB: $${sheet.fobUsd.toFixed(2)} per pc · Karigar labor: PKR ${sheet.laborPkr.toLocaleString()} per pc`,
+    `Minimum order: ${minOrderQuantity} pcs · Estimated lead: ${estimatedLeadTime}`,
     "Estimate only; final pricing and production specs require factory confirmation.",
   ];
   if (sheet.techPack) {
@@ -418,6 +548,121 @@ function MakerSheetPreview({ sheet }: { sheet: MakerSheetSpec }) {
   );
 }
 
+export function MakerSheetViews({ sheet }: { sheet: MakerSheetSpec }) {
+  return (
+    <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+      {sheet.viewSpecs.map((view) => {
+        const logo = sheet.logoPlacements[view];
+        return (
+          <div
+            key={view}
+            className="min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-white p-2 dark:border-slate-700 dark:bg-slate-950"
+          >
+            <p className="mb-1 text-center text-xs font-bold uppercase tracking-wide">{view}</p>
+            <GarmentStudio3D
+              key={view}
+              garment={{ id: sheet.garmentId, name: sheet.product }}
+              primary={sheet.primary.hex}
+              trim={sheet.trim.hex}
+              sleeveColor={sheet.customizeSleeves ? sheet.sleeveColor.hex : sheet.primary.hex}
+              cuffColor={sheet.cuffColor.hex}
+              panelColor={sheet.panelColor.hex}
+              stripeColor={sheet.stripeColor.hex}
+              sleeveStyle={sheet.customizeSleeves ? sheet.sleeveStyle : "Short Sleeve"}
+              panelStyle={sheet.panelStyle}
+              stripeStyle={sheet.stripeStyle}
+              stripeWidth={sheet.stripeWidth}
+              addPanels={sheet.addPanels}
+              addStripes={sheet.addStripes}
+              addLogo={sheet.addLogo}
+              addBackPrint={sheet.addBackPrint}
+              gsm={sheet.gsm}
+              brand={sheet.brand}
+              placement={logo.placement}
+              logoDataUrl={sheet.logoDataUrl}
+              logoSize={logo.size}
+              logoPositionX={logo.x}
+              logoPositionY={logo.y}
+              logoRotation={logo.rotation}
+              logoSurface={view}
+              backName={sheet.backName}
+              backNumber={sheet.backNumber}
+              view={view}
+              activeZone="Body"
+              readOnly
+              onZoneSelect={() => undefined}
+              onViewChange={() => undefined}
+              onLogoPlace={() => undefined}
+              onLogoRotate={() => undefined}
+            />
+            {sheet.addLogo && (
+              <p className="mt-1 text-center text-[10px] text-muted-foreground">
+                {logo.placement} · X {logo.x.toFixed(2)} / Y {logo.y.toFixed(2)} · {logo.size}px ·
+                {logo.rotation}°
+              </p>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function ReadOnlyBuyerPreview({ sheet }: { sheet: MakerSheetSpec }) {
+  return (
+    <div>
+      <div className="grid gap-3 sm:grid-cols-3">
+        <div className="rounded-lg border p-3">
+          <p className="text-xs font-semibold uppercase text-muted-foreground">Est. unit price</p>
+          <p className="mt-1 text-xl font-extrabold text-[#FF6B00]">
+            ${sheet.fobUsd.toFixed(2)} USD / pc
+          </p>
+          <p className="text-xs text-muted-foreground">Indicative FOB estimate</p>
+        </div>
+        <div className="rounded-lg border p-3">
+          <p className="text-xs font-semibold uppercase text-muted-foreground">Minimum order</p>
+          <p className="mt-1 text-xl font-extrabold">{minOrderQuantity} pcs</p>
+        </div>
+        <div className="rounded-lg border p-3">
+          <p className="text-xs font-semibold uppercase text-muted-foreground">Production lead</p>
+          <p className="mt-1 text-lg font-extrabold">7–10 days</p>
+          <p className="text-xs text-muted-foreground">After artwork approval · Sialkot export</p>
+        </div>
+      </div>
+      <MakerSheetViews sheet={sheet} />
+      {sheet.techPack && (
+        <section className="mt-4 rounded-lg border p-4">
+          <h3 className="font-bold">Tech pack specifications</h3>
+          <div className="mt-2 grid gap-2 text-sm sm:grid-cols-2">
+            <p>Fabric: {sheet.techPack.fabric ?? sheet.material}</p>
+            <p>Weight: {sheet.techPack.gsm ?? sheet.gsm}</p>
+            <p>Colors: {sheet.techPack.colors.join(" · ") || "As shown in mockup"}</p>
+            <p>
+              Size quantities:{" "}
+              {Object.entries(sheet.sizeBreakdown)
+                .map(([size, quantity]) => `${size} ${quantity}`)
+                .join(" · ")}
+            </p>
+            <p className="sm:col-span-2">
+              Print / embroidery: {sheet.techPack.placements.join(" · ") || "As shown in mockup"}
+            </p>
+            <p className="sm:col-span-2">
+              Measurements: {sheet.techPack.measurements.join(" · ") || "Not supplied in tech pack"}
+            </p>
+            <p className="sm:col-span-2">
+              Stitching / cutting: {sheet.techPack.instructions.join(" · ") || sheet.stitching}
+            </p>
+          </div>
+        </section>
+      )}
+      <p className="mt-3 text-xs text-muted-foreground">
+        Read-only preview · shared design details are encoded in this link. Confirm final pricing,
+        measurements, and production timing with the factory.
+      </p>
+    </div>
+  );
+}
+
 function UrduSpec({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-lg border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-900">
@@ -483,6 +728,24 @@ function MakerSheetCard({ sheet }: { sheet: MakerSheetSpec }) {
             Factory estimate
           </Badge>
         </div>
+        <h4 className="mt-4 text-sm font-bold">Customized garment views · mockup positions</h4>
+        <MakerSheetViews sheet={sheet} />
+        <section className="mt-4 rounded-xl border border-sky-200 bg-sky-50/70 p-4 dark:border-sky-950 dark:bg-sky-950/20">
+          <h4 className="font-bold">Factory notes · کارخانہ کاریگر شیٹ</h4>
+          <p className="mt-2 font-urdu text-sm leading-loose" dir="rtl" lang="ur-PK">
+            کپڑا: {sheet.material} · وزن: {sheet.gsm}۔ کپڑا کاٹنے سے پہلے تمام پینلز، رخ اور سائز
+            اصل ٹیک پیک کے مطابق نشان زد کریں۔
+          </p>
+          <p className="font-urdu text-sm leading-loose" dir="rtl" lang="ur-PK">
+            سلائی: {translateFactoryTerms(sheet.stitching)}۔ تمام جوڑوں کی پیمائش اور سلائی پہلے
+            نمونے پر منظور کرائیں۔
+          </p>
+          <p className="font-urdu text-sm leading-loose" dir="rtl" lang="ur-PK">
+            پرنٹ اور کڑھائی:{" "}
+            {translateFactoryTerms(sheet.addLogo ? sheet.logoPlacement : "not requested")}۔ نشان کی
+            جگہ ہر منظر میں درج نقاط کے مطابق رکھیں اور پیداوار سے پہلے تصدیق کریں۔
+          </p>
+        </section>
         {sheet.techPack && (
           <section className="mt-4 rounded-xl border border-orange-200 bg-orange-50/60 p-4 dark:border-orange-950 dark:bg-orange-950/20">
             <div className="flex flex-wrap items-start justify-between gap-3">
@@ -508,6 +771,10 @@ function MakerSheetCard({ sheet }: { sheet: MakerSheetSpec }) {
               <UrduSpec
                 label="Colors / Pantone · رنگ / پینٹون"
                 value={sheet.techPack.colors.join(" · ") || "Not detected · شناخت نہیں ہوئی"}
+              />
+              <UrduSpec
+                label="Garment measurements · لباس کی پیمائش"
+                value={sheet.techPack.measurements.join(" · ") || "Not supplied · فراہم نہیں"}
               />
               <UrduSpec
                 label="Size quantities · سائز کے مطابق مقدار"
@@ -620,6 +887,9 @@ function MakerSheetCard({ sheet }: { sheet: MakerSheetSpec }) {
                 {[
                   ["Body", sheet.primary],
                   ["Collar / cuff", sheet.trim],
+                  ["Sleeve", sheet.customizeSleeves ? sheet.sleeveColor : sheet.primary],
+                  ["Panel", sheet.addPanels ? sheet.panelColor : sheet.primary],
+                  ["Stripe", sheet.addStripes ? sheet.stripeColor : sheet.primary],
                 ].map(([label, color]) => {
                   const colorSpec = color as ColorSpec;
                   return (
@@ -631,7 +901,7 @@ function MakerSheetCard({ sheet }: { sheet: MakerSheetSpec }) {
                         className="size-3 rounded-full border"
                         style={{ backgroundColor: colorSpec.hex }}
                       />
-                      {label as string}: {colorSpec.pantone}
+                      {label as string}: {colorSpec.hex} · {colorSpec.pantone}
                     </span>
                   );
                 })}
@@ -653,6 +923,9 @@ function MakerSheetCard({ sheet }: { sheet: MakerSheetSpec }) {
                 </div>
               ))}
             </div>
+            <p className="mt-2 text-xs text-muted-foreground">
+              Minimum order: {minOrderQuantity} pcs · Estimated lead: {estimatedLeadTime}
+            </p>
           </div>
         </div>
         <div className="mt-4 grid gap-3 rounded-lg bg-slate-50 p-4 dark:bg-slate-800 sm:grid-cols-2">
@@ -723,20 +996,46 @@ export function ProductCustomizer({
   const [panelStyle, setPanelStyle] = useState<PanelStyle>("Side Mesh Panels");
   const [stripeStyle, setStripeStyle] = useState<StripeStyle>("Shoulder Piping");
   const [stripeWidth, setStripeWidth] = useState(3);
-  const [placement, setPlacement] = useState<(typeof logoPlacements)[number]>("Left Chest");
   const [brand, setBrand] = useState("APEX");
   const [logoDataUrl, setLogoDataUrl] = useState<string | null>(null);
-  const [logoSize, setLogoSize] = useState(38);
-  const [logoPositionX, setLogoPositionX] = useState(-0.2);
-  const [logoPositionY, setLogoPositionY] = useState(0.36);
-  const [logoSurface, setLogoSurface] = useState<GarmentSurface>("Front");
+  const [logoByView, setLogoByView] = useState<Record<GarmentView, LogoViewSpec>>({
+    Front: { placement: "Left Chest", x: -0.2, y: 0.36, size: 38, rotation: 0 },
+    "Right Side": { placement: "Right Side", x: 0, y: 0.12, size: 38, rotation: 0 },
+    Back: { placement: "Back", x: 0, y: 0.3, size: 38, rotation: 0 },
+    "Left Side": { placement: "Left Side", x: 0, y: 0.12, size: 38, rotation: 0 },
+    "Left Sleeve": { placement: "Left Sleeve", x: 0, y: 0.25, size: 38, rotation: 0 },
+    "Right Sleeve": { placement: "Right Sleeve", x: 0, y: 0.25, size: 38, rotation: 0 },
+  });
   const [backName, setBackName] = useState("");
   const [backNumber, setBackNumber] = useState("");
   const [view, setView] = useState<GarmentView>("Front");
   const [activeZone, setActiveZone] = useState<Zone>("Body");
   const [sheet, setSheet] = useState<MakerSheetSpec | null>(null);
+  const [shareSheet, setShareSheet] = useState<MakerSheetSpec | null>(null);
+  const [shareLink, setShareLink] = useState("");
+  const [shareDialogOpen, setShareDialogOpen] = useState(false);
+  const [readOnlyPreview, setReadOnlyPreview] = useState<MakerSheetSpec | null>(null);
+  const [invalidPreview, setInvalidPreview] = useState(false);
   const [techPack, setTechPack] = useState<TechPackDetails | null>(null);
   const [isExtractingPdf, setIsExtractingPdf] = useState(false);
+  const currentLogo = logoByView[view];
+  const updateCurrentLogo = (patch: Partial<LogoViewSpec>) => {
+    setLogoByView((current) => ({ ...current, [view]: { ...current[view], ...patch } }));
+    setSheet(null);
+  };
+
+  useEffect(() => {
+    const marker = "#buyer-preview=";
+    if (!window.location.hash.startsWith(marker)) return;
+    try {
+      const payload = JSON.parse(decodeURIComponent(window.location.hash.slice(marker.length)));
+      if (!isShareableMakerSheet(payload)) throw new Error("Invalid preview data");
+      setReadOnlyPreview(payload);
+    } catch (error) {
+      console.error("Could not read shared buyer preview", error);
+      setInvalidPreview(true);
+    }
+  }, []);
 
   const updateZone = (zone: Zone) => {
     setActiveZone(zone);
@@ -845,21 +1144,33 @@ export function ProductCustomizer({
       setIsExtractingPdf(false);
     }
   };
-  const chooseLogoPlacement = (next: (typeof logoPlacements)[number]) => {
-    setPlacement(next);
-    setLogoPositionX(
-      next === "Left Chest"
-        ? -0.2
-        : next === "Left Sleeve" || next === "Sleeve"
-          ? -0.9
-          : next === "Right Sleeve"
-            ? 0.9
-            : 0,
-    );
-    setLogoPositionY(
-      next === "Back" ? 0.3 : next.includes("Sleeve") || next === "Sleeve" ? -0.1 : 0.36,
-    );
-    setLogoSurface(next === "Back" ? "Back" : "Front");
+  const chooseLogoPlacement = (next: LogoPlacementName) => {
+    const targetView =
+      next === "Right Side" ||
+      next === "Left Side" ||
+      next === "Left Sleeve" ||
+      next === "Right Sleeve"
+        ? next
+        : next === "Back"
+          ? "Back"
+          : "Front";
+    const position = {
+      placement: next,
+      x: next === "Left Chest" ? -0.2 : 0,
+      y:
+        next === "Back"
+          ? 0.3
+          : next.includes("Sleeve")
+            ? 0.25
+            : next.includes("Side")
+              ? 0.12
+              : 0.36,
+    };
+    setView(targetView);
+    setLogoByView((current) => ({
+      ...current,
+      [targetView]: { ...current[targetView], ...position },
+    }));
     setSheet(null);
   };
   const placeLogoAt = (
@@ -868,57 +1179,109 @@ export function ProductCustomizer({
     y: number,
     surface: GarmentSurface,
   ) => {
-    setPlacement(next);
-    setLogoPositionX(x);
-    setLogoPositionY(y);
-    setLogoSurface(surface);
+    setLogoByView((current) => ({
+      ...current,
+      [surface]: { ...current[surface], placement: next, x, y },
+    }));
+    setView(surface);
     setSheet(null);
   };
 
+  const buildSheet = (): MakerSheetSpec => ({
+    sku: newSku(),
+    garmentId: garment.id,
+    product: garment.name,
+    brand: brand.trim(),
+    primary: getColorSpec(primary),
+    trim: getColorSpec(cuffColor),
+    accent: getColorSpec(accent),
+    material: material.label,
+    gsm: material.gsm,
+    stitching: material.stitch,
+    logoPlacement: currentLogo.placement,
+    logoDataUrl,
+    logoSize: currentLogo.size,
+    logoPositionX: currentLogo.x,
+    logoPositionY: currentLogo.y,
+    logoRotation: currentLogo.rotation,
+    logoSurface: view,
+    logoPlacements: { ...logoByView },
+    customizeSleeves,
+    sleeveStyle,
+    sleeveColor: getColorSpec(sleeveColor),
+    cuffColor: getColorSpec(cuffColor),
+    addPanels,
+    panelStyle,
+    panelColor: getColorSpec(panelColor),
+    addStripes,
+    stripeStyle,
+    stripeColor: getColorSpec(stripeColor),
+    stripeWidth,
+    addLogo,
+    addBackPrint,
+    backName: backName.trim(),
+    backNumber: backNumber.trim(),
+    view,
+    viewSpecs: GARMENT_VIEWS,
+    sizeBreakdown: { ...sizeBreakdown, ...techPack?.sizeBreakdown },
+    fobUsd: material.fobUsd,
+    laborPkr: material.laborPkr,
+    techPack,
+  });
   const generate = () => {
-    setSheet({
-      sku: newSku(),
-      product: garment.name,
-      brand: brand.trim(),
-      primary: getColorSpec(primary),
-      trim: getColorSpec(cuffColor),
-      accent: getColorSpec(accent),
-      material: material.label,
-      gsm: material.gsm,
-      stitching: material.stitch,
-      logoPlacement: placement,
-      logoDataUrl,
-      logoSize,
-      logoPositionX,
-      logoPositionY,
-      logoSurface,
-      customizeSleeves,
-      sleeveStyle,
-      sleeveColor: getColorSpec(sleeveColor),
-      cuffColor: getColorSpec(cuffColor),
-      addPanels,
-      panelStyle,
-      panelColor: getColorSpec(panelColor),
-      addStripes,
-      stripeStyle,
-      stripeColor: getColorSpec(stripeColor),
-      stripeWidth,
-      addLogo,
-      addBackPrint,
-      backName: backName.trim(),
-      backNumber: backNumber.trim(),
-      view,
-      viewSpecs: GARMENT_VIEWS,
-      sizeBreakdown:
-        techPack && Object.keys(techPack.sizeBreakdown).length
-          ? techPack.sizeBreakdown
-          : sizeBreakdown,
-      fobUsd: material.fobUsd,
-      laborPkr: material.laborPkr,
-      techPack,
-    });
+    setSheet(buildSheet());
     toast.success("Maker sheet and buyer quote generated");
   };
+  const openSharePreview = () => {
+    const draft = buildSheet();
+    const encoded = encodeURIComponent(JSON.stringify(draft));
+    if (encoded.length > 60_000) {
+      toast.error(
+        "This preview is too large to share in a URL. Remove or reduce the uploaded logo artwork.",
+      );
+      return;
+    }
+    setShareSheet(draft);
+    setShareLink(`${window.location.origin}${window.location.pathname}#buyer-preview=${encoded}`);
+    setShareDialogOpen(true);
+  };
+  const copyShareLink = async () => {
+    try {
+      await navigator.clipboard.writeText(shareLink);
+      toast.success("Read-only preview link copied");
+    } catch (error) {
+      console.error("Could not copy buyer preview link", error);
+      toast.error("Clipboard access failed. Copy the preview link from the field.");
+    }
+  };
+
+  if (readOnlyPreview) {
+    return (
+      <section className="mx-auto mt-6 max-w-6xl rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-6">
+        <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#FF6A00]">
+          Shared buyer preview · Read only
+        </p>
+        <h1 className="mt-1 text-2xl font-extrabold">{readOnlyPreview.product}</h1>
+        <p className="text-sm text-muted-foreground">
+          {readOnlyPreview.sku} · {readOnlyPreview.brand || "Unbranded sample"} ·{" "}
+          {readOnlyPreview.material} · {readOnlyPreview.gsm}
+        </p>
+        <div className="mt-4">
+          <ReadOnlyBuyerPreview sheet={readOnlyPreview} />
+        </div>
+      </section>
+    );
+  }
+  if (invalidPreview) {
+    return (
+      <section className="mx-auto mt-6 max-w-xl rounded-2xl border border-slate-200 bg-white p-6 text-center dark:border-slate-800 dark:bg-slate-900">
+        <h1 className="text-xl font-bold">Preview link is invalid or incomplete</h1>
+        <p className="mt-2 text-sm text-muted-foreground">
+          Ask the buyer to generate a new preview link.
+        </p>
+      </section>
+    );
+  }
 
   return (
     <section className="mt-6" aria-labelledby="product-customizer-title">
@@ -1165,12 +1528,32 @@ export function ProductCustomizer({
                       </Button>
                     </div>
                   )}
+                  {addLogo && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        setAddLogo(false);
+                        setLogoDataUrl(null);
+                        setSheet(null);
+                      }}
+                    >
+                      <Trash2 className="mr-2 size-4" />
+                      Remove placed logo
+                    </Button>
+                  )}
                   <fieldset>
                     <legend className="mb-2 text-sm font-semibold">Logo placement</legend>
-                    {renderChoices(logoPlacements, placement, chooseLogoPlacement, "Logo")}
+                    {renderChoices(
+                      logoPlacements,
+                      currentLogo.placement,
+                      chooseLogoPlacement,
+                      "Logo",
+                    )}
                   </fieldset>
                   <label className="block text-sm font-semibold">
-                    Logo size · {logoSize}px
+                    Logo size · {currentLogo.size}px
                     <input
                       aria-label="Logo size"
                       className="mt-2 block w-full accent-[#FF6A00]"
@@ -1178,43 +1561,55 @@ export function ProductCustomizer({
                       min="20"
                       max="72"
                       step="2"
-                      value={logoSize}
+                      value={currentLogo.size}
                       onChange={(event) => {
-                        setLogoSize(Number(event.target.value));
+                        updateCurrentLogo({ size: Number(event.target.value) });
                         setActiveZone("Logo");
-                        setSheet(null);
                       }}
                     />
                   </label>
                   <label className="block text-sm font-semibold">
-                    Logo horizontal position · {logoPositionX.toFixed(2)}
+                    Logo horizontal position · {currentLogo.x.toFixed(2)}
                     <input
                       aria-label="Logo horizontal position"
                       className="mt-2 block w-full accent-[#FF6A00]"
                       type="range"
                       min="-100"
                       max="100"
-                      value={Math.round(logoPositionX * 100)}
+                      value={Math.round(currentLogo.x * 100)}
                       onChange={(event) => {
-                        setLogoPositionX(Number(event.target.value) / 100);
+                        updateCurrentLogo({ x: Number(event.target.value) / 100 });
                         setActiveZone("Logo");
-                        setSheet(null);
                       }}
                     />
                   </label>
                   <label className="block text-sm font-semibold">
-                    Logo vertical position · {logoPositionY.toFixed(2)}
+                    Logo vertical position · {currentLogo.y.toFixed(2)}
                     <input
                       aria-label="Logo vertical position"
                       className="mt-2 block w-full accent-[#FF6A00]"
                       type="range"
                       min="-90"
                       max="100"
-                      value={Math.round(logoPositionY * 100)}
+                      value={Math.round(currentLogo.y * 100)}
                       onChange={(event) => {
-                        setLogoPositionY(Number(event.target.value) / 100);
+                        updateCurrentLogo({ y: Number(event.target.value) / 100 });
                         setActiveZone("Logo");
-                        setSheet(null);
+                      }}
+                    />
+                  </label>
+                  <label className="block text-sm font-semibold">
+                    Logo rotation · {currentLogo.rotation}°
+                    <input
+                      aria-label="Logo rotation"
+                      className="mt-2 block w-full accent-[#FF6A00]"
+                      type="range"
+                      min="-180"
+                      max="180"
+                      value={currentLogo.rotation}
+                      onChange={(event) => {
+                        updateCurrentLogo({ rotation: Number(event.target.value) });
+                        setActiveZone("Logo");
                       }}
                     />
                   </label>
@@ -1370,12 +1765,13 @@ export function ProductCustomizer({
             addBackPrint={addBackPrint}
             gsm={material.gsm}
             brand={brand}
-            placement={placement}
+            placement={currentLogo.placement}
             logoDataUrl={logoDataUrl}
-            logoSize={logoSize}
-            logoPositionX={logoPositionX}
-            logoPositionY={logoPositionY}
-            logoSurface={logoSurface}
+            logoSize={currentLogo.size}
+            logoPositionX={currentLogo.x}
+            logoPositionY={currentLogo.y}
+            logoRotation={currentLogo.rotation}
+            logoSurface={view}
             backName={backName}
             backNumber={backNumber}
             view={view}
@@ -1386,19 +1782,75 @@ export function ProductCustomizer({
               setSheet(null);
             }}
             onLogoPlace={placeLogoAt}
+            onLogoRotate={(rotation) => updateCurrentLogo({ rotation })}
           />
         </div>
       </div>
-      <div className="mt-4">
-        <Button
-          disabled={isExtractingPdf}
-          className="h-12 w-full bg-[#FF6A00] text-base font-bold text-white hover:bg-orange-500 sm:w-auto"
-          onClick={generate}
-        >
-          {isExtractingPdf ? "Extracting tech pack…" : submitLabel}
-        </Button>
+      <div className="mt-4 space-y-3">
+        <div className="grid gap-3 rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900 sm:grid-cols-3">
+          <div>
+            <p className="text-xs font-semibold uppercase text-muted-foreground">Est. unit price</p>
+            <p className="text-lg font-extrabold text-[#FF6B00]">
+              ${material.fobUsd.toFixed(2)} USD / pc
+            </p>
+            <p className="text-[11px] text-muted-foreground">Indicative FOB estimate</p>
+          </div>
+          <div>
+            <p className="text-xs font-semibold uppercase text-muted-foreground">MOQ</p>
+            <p className="text-lg font-extrabold">{minOrderQuantity} pcs</p>
+          </div>
+          <div>
+            <p className="text-xs font-semibold uppercase text-muted-foreground">
+              Production lead time
+            </p>
+            <p className="text-lg font-extrabold">7–10 days</p>
+            <p className="text-[11px] text-muted-foreground">After approval · Sialkot export</p>
+          </div>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            disabled={isExtractingPdf}
+            className="h-12 w-full bg-[#FF6A00] text-base font-bold text-white hover:bg-orange-500 sm:w-auto"
+            onClick={generate}
+          >
+            {isExtractingPdf ? "Extracting tech pack…" : submitLabel}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            className="h-12"
+            disabled={isExtractingPdf}
+            onClick={openSharePreview}
+          >
+            <Link2 className="mr-2 size-4" />
+            Share Preview Link
+          </Button>
+        </div>
       </div>
       {sheet && <MakerSheetCard sheet={sheet} />}
+      <Dialog open={shareDialogOpen} onOpenChange={setShareDialogOpen}>
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-5xl">
+          <DialogHeader>
+            <DialogTitle>Share read-only buyer preview</DialogTitle>
+            <DialogDescription>
+              Anyone with this URL can view the current mockup and buyer estimate. The link does not
+              allow edits and is not stored on a server.
+            </DialogDescription>
+          </DialogHeader>
+          {shareSheet && (
+            <>
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <Input aria-label="Buyer preview link" readOnly value={shareLink} />
+                <Button type="button" onClick={() => void copyShareLink()}>
+                  <Link2 className="mr-2 size-4" />
+                  Copy link
+                </Button>
+              </div>
+              <ReadOnlyBuyerPreview sheet={shareSheet} />
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
     </section>
   );
 }

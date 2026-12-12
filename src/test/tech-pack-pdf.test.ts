@@ -8,6 +8,7 @@ describe("parseTechPackText", () => {
         "Garment Type: T-Shirt",
         "Fabric: 140 GSM Polyester Interlock",
         "Color: Navy, Pantone 289 C",
+        "Measurements: chest 52 cm, body length 70 cm, sleeve length 24 cm",
         "Size breakdown: S: 12 M: 24 L: 18 XL: 8",
         "Embroidery placement: Left chest",
         "Stitching: 4-needle overlock, 12 SPI; coverstitch hem",
@@ -20,6 +21,9 @@ describe("parseTechPackText", () => {
     expect(parsed.fabric).toContain("Polyester Interlock");
     expect(parsed.gsm).toBe("140 GSM");
     expect(parsed.colors).toEqual(["Color: Navy, Pantone 289 C"]);
+    expect(parsed.measurements).toEqual([
+      "Measurements: chest 52 cm, body length 70 cm, sleeve length 24 cm",
+    ]);
     expect(parsed.sizeBreakdown).toEqual({ S: 12, M: 24, L: 18, XL: 8 });
     expect(parsed.placements).toEqual(["Embroidery placement: Left chest"]);
     expect(parsed.instructions).toEqual(["Stitching: 4-needle overlock, 12 SPI; coverstitch hem"]);

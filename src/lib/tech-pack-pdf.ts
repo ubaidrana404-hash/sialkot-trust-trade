@@ -9,6 +9,7 @@ export type TechPackDetails = {
   fabric: string | null;
   gsm: string | null;
   colors: string[];
+  measurements: string[];
   sizeBreakdown: Record<string, number>;
   placements: string[];
   instructions: string[];
@@ -37,12 +38,25 @@ export function parseTechPackText(text: string, sourceFile = "Uploaded PDF"): Te
   );
   const gsm = fullText.match(/\b(\d{2,3}\s?GSM)\b/i)?.[1]?.replace(/\s+/g, " ") ?? null;
   const colors = [...new Set(lines.filter((line) => /\b(colou?r|pantone|PMS)\b/i.test(line)))];
+  const measurements = [
+    ...new Set(
+      lines.filter(
+        (line) =>
+          !/\bplacement\b/i.test(line) &&
+          /\b(measurements?|chest|body length|sleeve length|waist|hip|tolerance|width)\b/i.test(
+            line,
+          ),
+      ),
+    ),
+  ];
   const placements = [
     ...new Set(
-      lines.filter((line) =>
-        /\b(placement|left chest|right chest|sleeve|back print|logo|embroid|print position)\b/i.test(
-          line,
-        ),
+      lines.filter(
+        (line) =>
+          !/\bmeasurements?\s*:/i.test(line) &&
+          /\b(placement|left chest|right chest|sleeve|back print|logo|embroid|print position)\b/i.test(
+            line,
+          ),
       ),
     ),
   ];
@@ -71,6 +85,7 @@ export function parseTechPackText(text: string, sourceFile = "Uploaded PDF"): Te
     fabric: fabricLine ?? null,
     gsm,
     colors,
+    measurements,
     sizeBreakdown,
     placements,
     instructions,
