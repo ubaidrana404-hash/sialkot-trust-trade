@@ -1,13 +1,13 @@
-export const GARMENT_VIEWS = ["Front", "Right Side", "Back", "Left Side"] as const;
+export const GARMENT_VIEWS = ["Front", "Back", "Left Sleeve", "Right Sleeve"] as const;
 
 export type GarmentView = (typeof GARMENT_VIEWS)[number];
 export type GarmentSurface = Extract<GarmentView, "Front" | "Back">;
 
 export const GARMENT_VIEW_ANGLES: Record<GarmentView, number> = {
   Front: 0,
-  "Right Side": 90,
   Back: 180,
-  "Left Side": 270,
+  "Left Sleeve": 270,
+  "Right Sleeve": 90,
 };
 
 export function normalizeGarmentAngle(angle: number) {
