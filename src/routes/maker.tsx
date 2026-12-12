@@ -12,6 +12,8 @@ import { PortalActionToolbar } from "@/components/portal-action-toolbar";
 import { MetricCard, PortalHeader, SpecProofBadge } from "@/components/portal-ui";
 import { UrduTranslator } from "@/components/urdu-translator";
 import type { MakerSheetSpec } from "@/components/product-customizer";
+import { GARMENT_VIEWS } from "@/lib/garment-views";
+import type { TechPackDetails } from "@/lib/tech-pack-pdf";
 import { acceptJob, completeJob, setMachinesFree } from "@/lib/kitflow.functions";
 import { makerPortalQuery } from "@/lib/kitflow-queries";
 
@@ -198,7 +200,7 @@ function Maker() {
               {incomingSheet.addBackPrint
                 ? `${incomingSheet.backName || "—"} / ${incomingSheet.backNumber || "—"}`
                 : "not requested"}{" "}
-              · 3D views: {incomingSheet.viewSpecs.join(" & ")} · preview: {incomingSheet.view}
+              · 2D views: {incomingSheet.viewSpecs.join(" & ")} · preview: {incomingSheet.view}
             </p>
             {incomingSheet.addLogo && incomingSheet.logoDataUrl && (
               <img
@@ -211,6 +213,61 @@ function Maker() {
               Sample sizes S–XXL: {Object.values(incomingSheet.sizeBreakdown).join(" / ")} · Labor
               estimate: PKR {incomingSheet.laborPkr.toLocaleString()} / pc
             </p>
+            {incomingSheet.techPack && (
+              <section className="mt-4 rounded-lg border border-orange-200 bg-orange-50/60 p-4 dark:border-orange-950 dark:bg-orange-950/20">
+                <h3 className="font-bold">Tech Pack PDF · factory specifications</h3>
+                <p className="font-urdu text-lg leading-loose" dir="rtl" lang="ur-PK">
+                  ٹیک پیک پی ڈی ایف · کارخانے کی ہدایات
+                </p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Source: {incomingSheet.techPack.sourceFile}
+                </p>
+                <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                  <p className="text-sm">
+                    <strong>Garment type · لباس کی قسم:</strong>{" "}
+                    {incomingSheet.techPack.garmentType ?? incomingSheet.product}
+                  </p>
+                  <p className="text-sm">
+                    <strong>Fabric · کپڑا:</strong>{" "}
+                    {incomingSheet.techPack.fabric ?? incomingSheet.material}
+                  </p>
+                  <p className="text-sm">
+                    <strong>Weight · وزن:</strong> {incomingSheet.techPack.gsm ?? incomingSheet.gsm}{" "}
+                    · گرام فی مربع میٹر
+                  </p>
+                  <p className="text-sm">
+                    <strong>Colors / Pantone · رنگ / پینٹون:</strong>{" "}
+                    {incomingSheet.techPack.colors.join(" · ") || "Not specified"}
+                  </p>
+                  <p className="text-sm">
+                    <strong>Size quantities · سائز کے مطابق مقدار:</strong>{" "}
+                    {Object.entries(incomingSheet.techPack.sizeBreakdown)
+                      .map(([size, quantity]) => `${size}: ${quantity}`)
+                      .join(" · ") || "Use sample run breakdown"}
+                  </p>
+                  <p className="text-sm">
+                    <strong>Placement · پرنٹ / کڑھائی کی جگہ:</strong>{" "}
+                    {incomingSheet.techPack.placements.join(" · ") || "Not specified"}
+                  </p>
+                  <p className="text-sm sm:col-span-2">
+                    <strong>Factory notes · تیاری اور سلائی کی ہدایات:</strong>{" "}
+                    {incomingSheet.techPack.instructions.join(" · ") || "See extracted source text"}
+                  </p>
+                </div>
+                <p className="mt-3 font-urdu text-sm leading-loose" dir="rtl" lang="ur-PK">
+                  اصل ٹیک پیک کے مطابق کپڑا، رنگ، سائز اور سلائی کی تفصیلات پوری کریں۔ کسی ابہام کی
+                  صورت میں پیداوار سے پہلے تصدیق کریں۔
+                </p>
+                <details className="mt-3">
+                  <summary className="cursor-pointer text-xs font-semibold">
+                    Extracted PDF text · اصل PDF متن
+                  </summary>
+                  <pre className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap rounded bg-white p-3 text-xs dark:bg-slate-900">
+                    {incomingSheet.techPack.rawText}
+                  </pre>
+                </details>
+              </section>
+            )}
             <p className="mt-3 text-xs text-muted-foreground">
               Handoff preview only. Assigning this as a production job requires exporter review and
               factory confirmation.
@@ -390,12 +447,35 @@ function normalizeMakerSheet(value: unknown): MakerSheetSpec | null {
     sizeBreakdown?: unknown;
     fobUsd?: unknown;
     laborPkr?: unknown;
+    techPack?: unknown;
   };
   const colorSpec = (color: unknown): color is { hex: string; pantone: string } =>
     typeof color === "object" &&
     color !== null &&
     typeof (color as { hex?: unknown }).hex === "string" &&
     typeof (color as { pantone?: unknown }).pantone === "string";
+  const isTechPackDetails = (candidate: unknown): candidate is TechPackDetails => {
+    if (typeof candidate !== "object" || candidate === null) return false;
+    const details = candidate as Record<string, unknown>;
+    const isStringArray = (value: unknown) =>
+      Array.isArray(value) && value.every((item) => typeof item === "string");
+    const quantities = details.sizeBreakdown;
+    return (
+      typeof details.sourceFile === "string" &&
+      (typeof details.garmentType === "string" || details.garmentType === null) &&
+      (typeof details.fabric === "string" || details.fabric === null) &&
+      (typeof details.gsm === "string" || details.gsm === null) &&
+      isStringArray(details.colors) &&
+      typeof quantities === "object" &&
+      quantities !== null &&
+      Object.values(quantities).every(
+        (quantity) => typeof quantity === "number" && Number.isSafeInteger(quantity),
+      ) &&
+      isStringArray(details.placements) &&
+      isStringArray(details.instructions) &&
+      typeof details.rawText === "string"
+    );
+  };
   const sizes = sheet.sizeBreakdown;
   if (
     typeof sheet.sku !== "string" ||
@@ -508,10 +588,11 @@ function normalizeMakerSheet(value: unknown): MakerSheetSpec | null {
         : Boolean(sheet.backName || sheet.backNumber),
     backName: typeof sheet.backName === "string" ? sheet.backName : "",
     backNumber: typeof sheet.backNumber === "string" ? sheet.backNumber : "",
-    view: isOneOf(sheet.view, ["Front", "Back"]) ? sheet.view : "Front",
-    viewSpecs: ["Front", "Back"],
+    view: isOneOf(sheet.view, GARMENT_VIEWS) ? sheet.view : "Front",
+    viewSpecs: GARMENT_VIEWS,
     sizeBreakdown: sizes as Record<string, number>,
     fobUsd: sheet.fobUsd,
     laborPkr: sheet.laborPkr,
+    techPack: isTechPackDetails(sheet.techPack) ? sheet.techPack : null,
   };
 }

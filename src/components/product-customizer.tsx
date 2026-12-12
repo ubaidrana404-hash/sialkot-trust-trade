@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowRight, Download, Printer } from "lucide-react";
+import { ArrowRight, Download, FileUp, Printer, X } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -13,6 +13,8 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { GarmentStudio3D } from "@/components/garment-studio-3d";
+import { GARMENT_VIEWS, type GarmentSurface, type GarmentView } from "@/lib/garment-views";
+import type { TechPackDetails } from "@/lib/tech-pack-pdf";
 
 type MaterialOption = {
   label: string;
@@ -46,7 +48,7 @@ export type MakerSheetSpec = {
   logoSize: number;
   logoPositionX: number;
   logoPositionY: number;
-  logoSurface: GarmentView;
+  logoSurface: GarmentSurface;
   customizeSleeves: boolean;
   sleeveStyle: SleeveStyle;
   sleeveColor: ColorSpec;
@@ -63,18 +65,27 @@ export type MakerSheetSpec = {
   backName: string;
   backNumber: string;
   view: GarmentView;
-  viewSpecs: ["Front", "Back"];
+  viewSpecs: typeof GARMENT_VIEWS;
   sizeBreakdown: Record<string, number>;
   fobUsd: number;
   laborPkr: number;
+  techPack?: TechPackDetails | null;
 };
 
 type SleeveStyle = "Short Sleeve" | "Raglan Sleeve" | "Long Sleeve" | "Sleeveless";
 type PanelStyle = "Side Mesh Panels" | "Shoulder Yoke" | "Chest Color-Block";
 type StripeStyle =
   "Shoulder Piping" | "Center Racing Stripe" | "Chest Band" | "Double Cuff Stripes";
-type GarmentView = "Front" | "Back";
-type Zone = "Body" | "Sleeves" | "Panels" | "Stripes" | "Collar" | "Logo" | "Back Print";
+type Zone =
+  | "Body"
+  | "Sleeves"
+  | "Left Sleeve"
+  | "Right Sleeve"
+  | "Panels"
+  | "Stripes"
+  | "Collar"
+  | "Logo"
+  | "Back Print";
 
 const garments: [Garment, ...Garment[]] = [
   {
@@ -218,6 +229,37 @@ const stripeStyles: StripeStyle[] = [
   "Double Cuff Stripes",
 ];
 const sizeBreakdown = { S: 2, M: 4, L: 5, XL: 5, XXL: 2 };
+const urduFactoryReplacements: [RegExp, string][] = [
+  [/4[- ]needle/gi, "چار سوئی کی سلائی"],
+  [/overlock/gi, "اوورلاک سلائی"],
+  [/coverstitch/gi, "کور اسٹیچ سلائی"],
+  [/flatlock/gi, "فلیٹ لاک سلائی"],
+  [/stitch(?:ing)?/gi, "سلائی"],
+  [/seam/gi, "جوڑ"],
+  [/hem/gi, "کنارہ موڑ کر سلائی"],
+  [/left chest/gi, "بائیں سینے پر"],
+  [/right chest/gi, "دائیں سینے پر"],
+  [/sleeve/gi, "آستین"],
+  [/embroidery/gi, "کڑھائی"],
+  [/print/gi, "پرنٹنگ"],
+  [/GSM/gi, "گرام فی مربع میٹر"],
+];
+
+function translateFactoryTerms(value: string) {
+  return urduFactoryReplacements.reduce(
+    (translated, [pattern, replacement]) => translated.replace(pattern, replacement),
+    value,
+  );
+}
+
+function garmentTypeUrdu(value: string | null) {
+  if (!value) return "شناخت نہیں ہوئی";
+  if (/hoodie|sweatshirt/i.test(value)) return "ہُڈی";
+  if (/jersey|t[\s-]?shirt|tee/i.test(value)) return "کھیلوں کی قمیص";
+  if (/track jacket/i.test(value)) return "ٹرَیک جیکٹ";
+  if (/compression top/i.test(value)) return "کمپریشن قمیص";
+  return "لباس";
+}
 
 function getColorSpec(hex: string): ColorSpec {
   const normalize = (value: string): [number, number, number] => {
@@ -289,22 +331,100 @@ function ColorControl({
 }
 
 function formatSheetText(sheet: MakerSheetSpec) {
-  return [
+  const lines = [
     `SIALKOT MAKER SHEET · ${sheet.sku}`,
-    `Product: ${sheet.product} · 3D views: ${sheet.viewSpecs.join(" and ")}`,
+    `Product: ${sheet.product} · 2D views: ${sheet.viewSpecs.join(" and ")}`,
     `Brand: ${sheet.brand || "Unbranded sample"} · logo: ${sheet.addLogo ? `${sheet.logoPlacement} at X ${sheet.logoPositionX.toFixed(2)} / Y ${sheet.logoPositionY.toFixed(2)} on ${sheet.logoSurface}${sheet.logoDataUrl ? ` · uploaded artwork · ${sheet.logoSize}px` : " · brand text"}` : "not requested"}`,
     `Back name and number: ${sheet.addBackPrint ? `${sheet.backName || "—"} / ${sheet.backNumber || "—"}` : "not requested"}`,
     `Material: ${sheet.material} · Fabric GSM: ${sheet.gsm}`,
     `Sleeve customization: ${sheet.customizeSleeves ? `${sheet.sleeveStyle} · sleeve ${sheet.sleeveColor.hex}` : "off"} · cuff ${sheet.cuffColor.hex}`,
     `Cut-and-sew panels: ${sheet.addPanels ? `${sheet.panelStyle} · ${sheet.panelColor.hex}` : "off"}`,
     `Stripes / piping: ${sheet.addStripes ? `${sheet.stripeStyle} · ${sheet.stripeColor.hex} · ${sheet.stripeWidth === 3 ? "Thin Piping" : "Bold Stripe"}` : "off"}`,
-    `3D garment specifications supplied for ${sheet.viewSpecs.join(" and ")}; current camera view: ${sheet.view}`,
+    `2D garment specifications supplied for ${sheet.viewSpecs.join(" and ")}; current view: ${sheet.view}`,
     `Stitching: ${sheet.stitching}`,
     `Colors: Body ${sheet.primary.hex} / approx. Pantone ${sheet.primary.pantone}; Collar/cuff ${sheet.trim.hex} / approx. Pantone ${sheet.trim.pantone}`,
     `Sizes (S / M / L / XL / XXL): ${Object.values(sheet.sizeBreakdown).join(" / ")}`,
     `Estimated FOB: $${sheet.fobUsd.toFixed(2)} per pc · Karigar labor: PKR ${sheet.laborPkr.toLocaleString()} per pc`,
     "Estimate only; final pricing and production specs require factory confirmation.",
-  ].join("\n");
+  ];
+  if (sheet.techPack) {
+    const techPack = sheet.techPack;
+    lines.push(
+      "",
+      "TECH PACK PDF EXTRACTION · ٹیک پیک کی تفصیلات",
+      `Source file / ماخذ فائل: ${techPack.sourceFile}`,
+      `Garment type / لباس کی قسم: ${techPack.garmentType ?? "Not detected / شناخت نہیں ہوئی"}`,
+      `Fabric / کپڑا: ${techPack.fabric ?? sheet.material}`,
+      `Fabric weight / کپڑے کا وزن: ${techPack.gsm ?? sheet.gsm} · گرام فی مربع میٹر`,
+      `Colors and Pantone / رنگ اور پینٹون: ${techPack.colors.join(" | ") || "Not detected / شناخت نہیں ہوئی"}`,
+      `Size quantities / سائز کے مطابق مقدار: ${
+        Object.entries(techPack.sizeBreakdown)
+          .map(([size, quantity]) => `${size}: ${quantity}`)
+          .join(" | ") || "Use sample run breakdown / نمونے کی مقدار استعمال کریں"
+      }`,
+      `Print and embroidery placement / پرنٹ اور کڑھائی کی جگہ: ${techPack.placements.join(" | ") || "Not specified / درج نہیں"}`,
+      `Cutting and stitching instructions / کٹنگ اور سلائی کی ہدایات: ${techPack.instructions.join(" | ") || "See source text / اصل متن دیکھیں"}`,
+      "EXTRACTED SOURCE TEXT · PDF سے حاصل شدہ اصل متن",
+      techPack.rawText,
+    );
+  }
+  return lines.join("\n");
+}
+
+function MakerSheetPreview({ sheet }: { sheet: MakerSheetSpec }) {
+  return (
+    <svg
+      viewBox="0 0 220 250"
+      role="img"
+      aria-label={`${sheet.product} technical flat preview`}
+      className="mx-auto h-52 w-full max-w-48"
+    >
+      <path
+        d="M88 25 Q110 39 132 25 L150 34 Q163 39 170 51 L190 78 L172 91 L156 75 L155 181 Q154 195 140 198 L80 198 Q66 195 65 181 L64 75 L48 91 L30 78 L50 51 Q57 39 70 34 Z"
+        fill={sheet.primary.hex}
+        stroke="#334155"
+        strokeWidth="2"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M88 27 Q98 38 110 38 Q122 38 132 27 L128 34 Q120 43 110 43 Q100 43 92 34 Z"
+        fill={sheet.trim.hex}
+        stroke="#526176"
+      />
+      {sheet.addBackPrint && (
+        <g textAnchor="middle" fill="#fff" fontFamily="sans-serif" fontWeight="700">
+          <text x="110" y="91" fontSize="8">
+            {sheet.backName.slice(0, 14).toUpperCase()}
+          </text>
+          <text x="110" y="150" fontSize="42">
+            {sheet.backNumber.slice(0, 3)}
+          </text>
+        </g>
+      )}
+      {!sheet.addBackPrint && sheet.addLogo && (
+        <g textAnchor="middle" fill="#fff" fontFamily="sans-serif" fontWeight="700">
+          <text x="110" y="108" fontSize="8">
+            {sheet.brand.slice(0, 12).toUpperCase()}
+          </text>
+        </g>
+      )}
+      <path
+        d="M77 192 Q110 197 143 192 M78 196 Q110 201 142 196"
+        fill="none"
+        stroke="#475569"
+        strokeWidth="1"
+      />
+    </svg>
+  );
+}
+
+function UrduSpec({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-lg border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-900">
+      <p className="text-xs font-semibold text-slate-500">{label}</p>
+      <p className="mt-1 break-words text-sm font-medium">{value}</p>
+    </div>
+  );
 }
 
 function MakerSheetCard({ sheet }: { sheet: MakerSheetSpec }) {
@@ -330,7 +450,7 @@ function MakerSheetCard({ sheet }: { sheet: MakerSheetSpec }) {
   };
 
   const copySummary = async () => {
-    const summary = `Sample request ${sheet.sku}: ${sheet.product}, ${sheet.material}, ${sheet.gsm}. Body ${sheet.primary.pantone}; sleeves ${sheet.customizeSleeves ? sheet.sleeveStyle : "standard"}; panels ${sheet.addPanels ? sheet.panelStyle : "off"}; stripes ${sheet.addStripes ? sheet.stripeStyle : "off"}. Front and back views. Back print ${sheet.addBackPrint ? `${sheet.backName || "—"} / ${sheet.backNumber || "—"}` : "off"}. Est. FOB $${sheet.fobUsd.toFixed(2)}/pc. Specs are indicative; please confirm final quote.`;
+    const summary = `Sample request ${sheet.sku}: ${sheet.product}, ${sheet.material}, ${sheet.gsm}. Body ${sheet.primary.pantone}; sleeves ${sheet.customizeSleeves ? sheet.sleeveStyle : "standard"}; panels ${sheet.addPanels ? sheet.panelStyle : "off"}; stripes ${sheet.addStripes ? sheet.stripeStyle : "off"}. Technical views: ${sheet.viewSpecs.join(", ")}. Back print ${sheet.addBackPrint ? `${sheet.backName || "—"} / ${sheet.backNumber || "—"}` : "off"}. Est. FOB $${sheet.fobUsd.toFixed(2)}/pc. Specs are indicative; please confirm final quote.`;
     try {
       await navigator.clipboard.writeText(summary);
       toast.success("Buyer summary copied for WhatsApp");
@@ -363,6 +483,80 @@ function MakerSheetCard({ sheet }: { sheet: MakerSheetSpec }) {
             Factory estimate
           </Badge>
         </div>
+        {sheet.techPack && (
+          <section className="mt-4 rounded-xl border border-orange-200 bg-orange-50/60 p-4 dark:border-orange-950 dark:bg-orange-950/20">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <p className="text-sm font-bold">Tech Pack PDF · extracted specifications</p>
+                <p className="font-urdu text-lg leading-loose" dir="rtl" lang="ur-PK">
+                  ٹیک پیک پی ڈی ایف · نکالی گئی تفصیلات
+                </p>
+                <p className="mt-1 text-xs text-muted-foreground">{sheet.techPack.sourceFile}</p>
+              </div>
+              <MakerSheetPreview sheet={sheet} />
+            </div>
+            <div className="mt-3 grid gap-2 sm:grid-cols-2">
+              <UrduSpec
+                label="Garment type · لباس کی قسم"
+                value={sheet.techPack.garmentType ?? "Not detected · شناخت نہیں ہوئی"}
+              />
+              <UrduSpec label="Fabric · کپڑا" value={sheet.techPack.fabric ?? sheet.material} />
+              <UrduSpec
+                label="Fabric weight · کپڑے کا وزن"
+                value={`${sheet.techPack.gsm ?? sheet.gsm} · گرام فی مربع میٹر`}
+              />
+              <UrduSpec
+                label="Colors / Pantone · رنگ / پینٹون"
+                value={sheet.techPack.colors.join(" · ") || "Not detected · شناخت نہیں ہوئی"}
+              />
+              <UrduSpec
+                label="Size quantities · سائز کے مطابق مقدار"
+                value={
+                  Object.entries(sheet.techPack.sizeBreakdown)
+                    .map(([size, quantity]) => `${size}: ${quantity}`)
+                    .join(" · ") || "Use sample size breakdown · نمونے کی مقدار استعمال کریں"
+                }
+              />
+              <UrduSpec
+                label="Print / embroidery placement · پرنٹ / کڑھائی کی جگہ"
+                value={sheet.techPack.placements.join(" · ") || "Not specified · درج نہیں"}
+              />
+              <UrduSpec
+                label="Cutting / stitching instructions · کٹنگ / سلائی کی ہدایات"
+                value={
+                  sheet.techPack.instructions.join(" · ") ||
+                  "See extracted source text · اصل نکالا گیا متن دیکھیں"
+                }
+              />
+            </div>
+            <p className="mt-2 font-urdu text-sm leading-loose" dir="rtl" lang="ur-PK">
+              لباس کی قسم: {garmentTypeUrdu(sheet.techPack.garmentType)}
+            </p>
+            {sheet.techPack.instructions.length > 0 && (
+              <p className="mt-2 font-urdu text-sm leading-loose" dir="rtl" lang="ur-PK">
+                سلائی کی ہدایات: {translateFactoryTerms(sheet.techPack.instructions.join("؛ "))}
+              </p>
+            )}
+            {sheet.techPack.placements.length > 0 && (
+              <p className="font-urdu text-sm leading-loose" dir="rtl" lang="ur-PK">
+                پرنٹ اور کڑھائی کی جگہ:{" "}
+                {translateFactoryTerms(sheet.techPack.placements.join("؛ "))}
+              </p>
+            )}
+            <p className="mt-3 font-urdu text-sm leading-loose" dir="rtl" lang="ur-PK">
+              تمام سائز اور مقدار اصل ٹیک پیک کے مطابق رکھیں۔ کپڑے، رنگ اور پینٹون کی تفصیلات تبدیل
+              نہ کریں؛ کسی ابہام کی صورت میں پیداوار سے پہلے خریدار سے تصدیق کریں۔
+            </p>
+            <details className="mt-3">
+              <summary className="cursor-pointer text-xs font-semibold">
+                Extracted PDF text · اصل PDF متن
+              </summary>
+              <pre className="mt-2 max-h-56 overflow-auto whitespace-pre-wrap rounded-lg bg-white p-3 text-xs dark:bg-slate-900 print:max-h-none print:overflow-visible">
+                {sheet.techPack.rawText}
+              </pre>
+            </details>
+          </section>
+        )}
         <div className="mt-4 grid gap-3 rounded-lg bg-slate-50 p-4 text-sm dark:bg-slate-800 sm:grid-cols-2">
           <div>
             <p className="text-xs font-semibold uppercase text-muted-foreground">
@@ -382,7 +576,7 @@ function MakerSheetCard({ sheet }: { sheet: MakerSheetSpec }) {
             </p>
           </div>
           <div>
-            <p className="text-xs font-semibold uppercase text-muted-foreground">3D camera views</p>
+            <p className="text-xs font-semibold uppercase text-muted-foreground">Technical views</p>
             <p className="mt-1 font-semibold">
               {sheet.viewSpecs.join(" & ")} · preview: {sheet.view}
             </p>
@@ -446,7 +640,10 @@ function MakerSheetCard({ sheet }: { sheet: MakerSheetSpec }) {
           </div>
           <div>
             <p className="text-xs font-semibold uppercase text-muted-foreground">
-              Size breakdown · sample run
+              Size breakdown ·{" "}
+              {sheet.techPack && Object.keys(sheet.techPack.sizeBreakdown).length
+                ? "tech pack quantities"
+                : "sample run"}
             </p>
             <div className="mt-2 grid grid-cols-5 overflow-hidden rounded-lg border text-center text-xs">
               {Object.entries(sheet.sizeBreakdown).map(([size, quantity]) => (
@@ -479,7 +676,7 @@ function MakerSheetCard({ sheet }: { sheet: MakerSheetSpec }) {
           price with the factory before production.
         </p>
       </div>
-      <style>{`@media print { body * { visibility: hidden !important; } #maker-sheet-print, #maker-sheet-print * { visibility: visible !important; } #maker-sheet-print { position: absolute; inset: 0 auto auto 0; width: 100%; border: 0 !important; } }`}</style>
+      <style>{`@media print { body * { visibility: hidden !important; } #maker-sheet-print, #maker-sheet-print * { visibility: visible !important; } #maker-sheet-print { position: absolute; inset: 0 auto auto 0; width: 100%; border: 0 !important; color: #0B1120 !important; background: white !important; } #maker-sheet-print [dir="rtl"] { font-family: "Noto Nastaliq Urdu", serif; } #maker-sheet-print details:not([open]) > :not(summary) { display: block !important; } }`}</style>
       <div className="mt-4 flex flex-wrap gap-2 print:hidden">
         <Button className="bg-[#FF6A00] text-white hover:bg-orange-500" onClick={sendToMakerFloor}>
           <ArrowRight className="mr-2 size-4" />
@@ -494,7 +691,7 @@ function MakerSheetCard({ sheet }: { sheet: MakerSheetSpec }) {
         </Button>
         <Button variant="outline" onClick={() => window.print()}>
           <Printer className="mr-2 size-4" />
-          Print card
+          Print / Save PDF
         </Button>
       </div>
     </section>
@@ -532,24 +729,30 @@ export function ProductCustomizer({
   const [logoSize, setLogoSize] = useState(38);
   const [logoPositionX, setLogoPositionX] = useState(-0.2);
   const [logoPositionY, setLogoPositionY] = useState(0.36);
-  const [logoSurface, setLogoSurface] = useState<GarmentView>("Front");
+  const [logoSurface, setLogoSurface] = useState<GarmentSurface>("Front");
   const [backName, setBackName] = useState("");
   const [backNumber, setBackNumber] = useState("");
   const [view, setView] = useState<GarmentView>("Front");
   const [activeZone, setActiveZone] = useState<Zone>("Body");
   const [sheet, setSheet] = useState<MakerSheetSpec | null>(null);
+  const [techPack, setTechPack] = useState<TechPackDetails | null>(null);
+  const [isExtractingPdf, setIsExtractingPdf] = useState(false);
 
   const updateZone = (zone: Zone) => {
     setActiveZone(zone);
     const editor = document.getElementById(
-      `editor-${zone === "Back Print" ? "backprint" : zone.toLowerCase()}`,
+      `editor-${zone === "Back Print" ? "backprint" : zone.includes("Sleeve") ? "sleeves" : zone.toLowerCase()}`,
     );
     if (editor && typeof editor.scrollIntoView === "function") {
       editor.scrollIntoView({ behavior: "smooth", block: "nearest" });
     }
   };
-  const editorClass = (zone: Zone) =>
-    `rounded-xl border p-3 transition ${activeZone === zone ? "border-[#FF6A00] bg-orange-50/70 ring-2 ring-[#FF6A00]/20 dark:bg-orange-950/20" : "border-slate-200 dark:border-slate-700"}`;
+  const editorClass = (zone: Zone) => {
+    const active =
+      activeZone === zone ||
+      (zone === "Sleeves" && (activeZone === "Left Sleeve" || activeZone === "Right Sleeve"));
+    return `rounded-xl border p-3 transition ${active ? "border-[#FF6A00] bg-orange-50/70 ring-2 ring-[#FF6A00]/20 dark:bg-orange-950/20" : "border-slate-200 dark:border-slate-700"}`;
+  };
   const renderChoices = <T extends string>(
     options: readonly T[],
     selected: T,
@@ -601,6 +804,47 @@ export function ProductCustomizer({
     };
     reader.readAsDataURL(file);
   };
+  const uploadTechPack = async (file: File | undefined) => {
+    if (!file) return;
+    setIsExtractingPdf(true);
+    setSheet(null);
+    try {
+      const { extractTechPackPdf } = await import("@/lib/tech-pack-pdf");
+      const extracted = await extractTechPackPdf(file);
+      setTechPack(extracted);
+      const detectedGarment = garments.find((item) =>
+        item.id === "hoodie"
+          ? /\bhoodie|sweatshirt\b/i.test(extracted.garmentType ?? "")
+          : item.id === "track"
+            ? /\btrack jacket\b/i.test(extracted.garmentType ?? "")
+            : item.id === "compression"
+              ? /\bcompression top\b/i.test(extracted.garmentType ?? "")
+              : /\bjersey\b/i.test(extracted.garmentType ?? ""),
+      );
+      const targetGarment = detectedGarment ?? garment;
+      if (detectedGarment) setGarmentId(detectedGarment.id);
+      const detectedGsm = extracted.gsm?.match(/\d{2,3}/)?.[0];
+      const materialMatch = targetGarment.materials.findIndex((option) => {
+        const labelMatches = extracted.fabric
+          ?.toLowerCase()
+          .split(/[^a-z0-9]+/)
+          .filter((word) => word.length > 3)
+          .some((word) => option.label.toLowerCase().includes(word));
+        return Boolean(labelMatches) || Boolean(detectedGsm && option.gsm.startsWith(detectedGsm));
+      });
+      setMaterialIndex(materialMatch >= 0 ? materialMatch : 0);
+      toast.success(
+        materialMatch >= 0
+          ? "Tech pack extracted; matching fabric selected."
+          : "Tech pack extracted; review its fabric details against the available materials.",
+      );
+    } catch (error) {
+      console.error("Could not extract uploaded tech pack", error);
+      toast.error(error instanceof Error ? error.message : "Could not read the tech pack PDF.");
+    } finally {
+      setIsExtractingPdf(false);
+    }
+  };
   const chooseLogoPlacement = (next: (typeof logoPlacements)[number]) => {
     setPlacement(next);
     setLogoPositionX(
@@ -622,7 +866,7 @@ export function ProductCustomizer({
     next: (typeof logoPlacements)[number],
     x: number,
     y: number,
-    surface: GarmentView,
+    surface: GarmentSurface,
   ) => {
     setPlacement(next);
     setLogoPositionX(x);
@@ -664,10 +908,14 @@ export function ProductCustomizer({
       backName: backName.trim(),
       backNumber: backNumber.trim(),
       view,
-      viewSpecs: ["Front", "Back"],
-      sizeBreakdown,
+      viewSpecs: GARMENT_VIEWS,
+      sizeBreakdown:
+        techPack && Object.keys(techPack.sizeBreakdown).length
+          ? techPack.sizeBreakdown
+          : sizeBreakdown,
       fobUsd: material.fobUsd,
       laborPkr: material.laborPkr,
+      techPack,
     });
     toast.success("Maker sheet and buyer quote generated");
   };
@@ -676,17 +924,17 @@ export function ProductCustomizer({
     <section className="mt-6" aria-labelledby="product-customizer-title">
       <div className="mb-4">
         <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#FF6A00]">
-          Interactive 3D tech-pack studio
+          Interactive garment tech-pack studio
         </p>
         <h2
           id="product-customizer-title"
           className="mt-1 text-2xl font-extrabold tracking-tight text-slate-950 dark:text-white"
         >
-          3D Garment Studio & Tech Pack
+          Garment Studio & Tech Pack
         </h2>
         <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-          Spin the garment, place your artwork on the model, and share the complete construction
-          specifications.
+          Drag to rotate the technical flat, place artwork on the garment, and share construction
+          specifications with your factory.
         </p>
       </div>
       <div className="grid gap-5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900 lg:grid-cols-[minmax(0,1.1fr)_minmax(300px,0.9fr)] lg:p-6">
@@ -1021,6 +1269,66 @@ export function ProductCustomizer({
               )}
             </fieldset>
           </div>
+          <div
+            className="rounded-xl border border-dashed border-slate-400 bg-[#0B1120] p-4 text-white shadow-sm sm:col-span-2"
+            onDragOver={(event) => event.preventDefault()}
+            onDrop={(event) => {
+              event.preventDefault();
+              void uploadTechPack(event.dataTransfer.files[0]);
+            }}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p className="text-sm font-bold">Upload Tech Pack / Spec PDF</p>
+                <p className="mt-1 text-xs text-slate-300">
+                  Extract fabric, colors, size quantities and factory notes from text-based PDFs
+                  (max 15 MB, 50 pages).
+                </p>
+              </div>
+              <label
+                htmlFor="customizer-techpack-upload"
+                className={`inline-flex h-10 cursor-pointer items-center rounded-md bg-[#FF6B00] px-3 text-sm font-bold text-white transition hover:bg-orange-500 ${isExtractingPdf ? "pointer-events-none opacity-60" : ""}`}
+              >
+                <FileUp className="mr-2 size-4" />
+                {isExtractingPdf ? "Reading PDF…" : "Choose PDF"}
+              </label>
+            </div>
+            <input
+              id="customizer-techpack-upload"
+              type="file"
+              accept="application/pdf,.pdf"
+              disabled={isExtractingPdf}
+              className="sr-only"
+              onChange={(event) => {
+                void uploadTechPack(event.currentTarget.files?.[0]);
+                event.currentTarget.value = "";
+              }}
+            />
+            {techPack && (
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/15 bg-white/5 px-3 py-2">
+                <div className="min-w-0 text-xs">
+                  <p className="truncate font-semibold">{techPack.sourceFile}</p>
+                  <p className="mt-1 text-slate-300">
+                    {techPack.fabric ?? "Fabric not detected"} ·{" "}
+                    {techPack.gsm ?? "GSM not detected"}
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  aria-label="Remove uploaded tech pack"
+                  className="text-white hover:bg-white/10 hover:text-white"
+                  onClick={() => {
+                    setTechPack(null);
+                    setSheet(null);
+                  }}
+                >
+                  <X className="size-4" />
+                </Button>
+              </div>
+            )}
+          </div>
           <label className="text-sm font-semibold sm:col-span-2">
             Fabric / material
             <Select
@@ -1083,10 +1391,11 @@ export function ProductCustomizer({
       </div>
       <div className="mt-4">
         <Button
+          disabled={isExtractingPdf}
           className="h-12 w-full bg-[#FF6A00] text-base font-bold text-white hover:bg-orange-500 sm:w-auto"
           onClick={generate}
         >
-          {submitLabel}
+          {isExtractingPdf ? "Extracting tech pack…" : submitLabel}
         </Button>
       </div>
       {sheet && <MakerSheetCard sheet={sheet} />}

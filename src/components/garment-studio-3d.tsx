@@ -1,9 +1,26 @@
 import { useRef, useState, type PointerEvent } from "react";
 import { Button } from "@/components/ui/button";
+import {
+  closestGarmentView,
+  GARMENT_VIEWS,
+  GARMENT_VIEW_ANGLES,
+  normalizeGarmentAngle,
+  type GarmentSurface,
+  type GarmentView,
+} from "@/lib/garment-views";
 
-type Surface = "Front" | "Back";
-type StudioView = Surface | "Left Side" | "Right Side";
-type StudioZone = "Body" | "Sleeves" | "Panels" | "Stripes" | "Collar" | "Logo" | "Back Print";
+type Surface = GarmentSurface;
+type StudioView = GarmentView;
+type StudioZone =
+  | "Body"
+  | "Sleeves"
+  | "Left Sleeve"
+  | "Right Sleeve"
+  | "Panels"
+  | "Stripes"
+  | "Collar"
+  | "Logo"
+  | "Back Print";
 type Placement = "Left Chest" | "Center Chest" | "Sleeve" | "Back" | "Left Sleeve" | "Right Sleeve";
 
 type StudioProps = {
@@ -32,28 +49,43 @@ type StudioProps = {
   logoSurface: Surface;
   backName: string;
   backNumber: string;
-  view: Surface;
+  view: StudioView;
   activeZone: StudioZone;
   onZoneSelect: (zone: StudioZone) => void;
-  onViewChange: (view: Surface) => void;
+  onViewChange: (view: StudioView) => void;
   onLogoPlace: (placement: Placement, x: number, y: number, surface: Surface) => void;
 };
 
-type Gesture = { x: number; y: number; moved: boolean; draggingLogo: boolean };
+type Gesture = { x: number; y: number; angle: number; moved: boolean; draggingLogo: boolean };
 type GarmentPoint = { x: number; y: number; surface: Surface };
 
 const WIDTH = 560;
 const HEIGHT = 620;
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
-const bodyPath =
-  "M211 145 Q226 133 244 139 Q280 155 316 139 Q334 133 349 145 L378 162 Q393 169 407 181 L391 218 L366 203 L361 452 Q360 474 339 477 L221 477 Q200 474 199 452 L194 203 L169 218 L153 181 Q167 169 182 162 Z";
-const sleevePath =
-  "M183 158 Q163 162 150 178 L116 216 Q108 225 114 237 L143 282 Q148 289 156 283 L201 249 L218 172 Z";
-const longSleevePath =
-  "M183 158 Q163 162 150 178 L116 216 Q108 225 114 237 L143 282 Q148 289 156 283 L149 425 Q147 435 157 438 L185 443 L201 249 L218 172 Z";
-const frontNeckline = "M238 142 Q241 174 280 177 Q319 174 322 142";
-const backNeckline = "M238 142 Q244 161 280 164 Q316 161 322 142";
-
+const bodyPath = (surface: Surface, vNeck: boolean) => {
+  const neckline =
+    surface === "Back" ? "Q280 151 330 143" : vNeck ? "L280 181 L330 143" : "Q280 187 330 143";
+  return `M230 143 ${neckline} L355 155 Q378 163 397 183 L439 237 L402 260 L370 224 L369 452 Q368 476 344 480 L216 480 Q192 476 191 452 L190 224 L158 260 L121 237 L163 183 Q182 163 205 155 Z`;
+};
+const sleevePanel =
+  "M230 146 Q211 152 194 161 L165 183 L124 235 L158 254 L195 221 Q207 181 230 146 Z";
+const frontCollar =
+  "M230 140 Q247 158 280 158 Q313 158 330 140 L323 150 Q306 168 280 168 Q254 168 237 150 Z";
+const backCollar =
+  "M230 140 Q247 151 280 151 Q313 151 330 140 L323 149 Q306 158 280 158 Q254 158 237 149 Z";
+const sideBodyPath =
+  "M226 156 Q243 147 260 148 L299 157 Q318 163 329 184 L350 224 L332 248 L317 228 L324 451 Q323 474 304 480 L253 480 Q232 474 232 451 L237 264 Q215 253 205 235 L210 193 Q214 171 226 156 Z";
+const shortSideSleevePath =
+  "M251 157 Q231 153 218 168 L187 207 Q180 217 188 229 L211 247 L239 224 L263 174 Z";
+const longSideSleevePath =
+  "M251 157 Q231 153 218 168 L187 207 Q180 217 188 229 L211 247 L201 421 Q200 433 211 437 L232 441 L239 224 L263 174 Z";
+const logoPlacements = [
+  "Left Sleeve",
+  "Right Sleeve",
+  "Left Chest",
+  "Center Chest",
+  "Back",
+] as const;
 function isLongSleeve(garmentId: string, sleeveStyle: string) {
   return sleeveStyle === "Long Sleeve" || garmentId === "hoodie" || garmentId === "track";
 }
@@ -61,16 +93,25 @@ function isLongSleeve(garmentId: string, sleeveStyle: string) {
 export function GarmentStudio3D(props: StudioProps) {
   const svgRef = useRef<SVGSVGElement>(null);
   const gestureRef = useRef<Gesture | null>(null);
-  const [selectedView, setSelectedView] = useState<StudioView>(props.view);
-
+  const [angle, setAngle] = useState(() => GARMENT_VIEW_ANGLES[props.view]);
+  const selectedView = closestGarmentView(angle);
   const surface: Surface = selectedView === "Back" ? "Back" : "Front";
   const sideView = selectedView === "Left Side" || selectedView === "Right Side";
   const longSleeves = isLongSleeve(props.garment.id, props.sleeveStyle);
-  const cuffY = longSleeves ? 434 : 281;
+  const normalizedAngle = normalizeGarmentAngle(angle);
+  const snapAngle = GARMENT_VIEW_ANGLES[selectedView];
+  const viewOffset = ((normalizedAngle - snapAngle + 540) % 360) - 180;
+  const selectedBodyPath = bodyPath(surface, props.garment.id === "football");
+  const logoPoint = {
+    x: WIDTH / 2 + props.logoPositionX * 130,
+    y: 300 - props.logoPositionY * 190,
+  };
+
   const pointFromPointer = (clientX: number, clientY: number): GarmentPoint | null => {
     const svg = svgRef.current;
     if (!svg) return null;
     const bounds = svg.getBoundingClientRect();
+    if (!bounds.width || !bounds.height) return null;
     const px = ((clientX - bounds.left) * WIDTH) / bounds.width;
     const py = ((clientY - bounds.top) * HEIGHT) / bounds.height;
     return {
@@ -79,25 +120,34 @@ export function GarmentStudio3D(props: StudioProps) {
       surface,
     };
   };
-  const logoPoint = {
-    x: WIDTH / 2 + props.logoPositionX * 130,
-    y: 300 - props.logoPositionY * 190,
+
+  const setAngleFromPointer = (clientX: number, startX: number, startAngle: number) => {
+    const width = svgRef.current?.clientWidth || WIDTH;
+    const degrees = ((clientX - startX) / width) * 360;
+    const nextAngle = (((startAngle + degrees) % 360) + 360) % 360;
+    setAngle(nextAngle);
+    props.onViewChange(closestGarmentView(nextAngle));
   };
+
   const handlePointerDown = (event: PointerEvent<SVGSVGElement>) => {
     event.currentTarget.setPointerCapture(event.pointerId);
     const point = pointFromPointer(event.clientX, event.clientY);
     const draggingLogo =
+      !sideView &&
       point !== null &&
       props.addLogo &&
+      props.logoSurface === surface &&
       Math.hypot(point.x * 130 + WIDTH / 2 - logoPoint.x, 300 - point.y * 190 - logoPoint.y) <
         Math.max(props.logoSize * 0.8, 24);
     gestureRef.current = {
       x: event.clientX,
       y: event.clientY,
+      angle,
       moved: false,
       draggingLogo,
     };
   };
+
   const handlePointerMove = (event: PointerEvent<SVGSVGElement>) => {
     const gesture = gestureRef.current;
     if (!gesture) return;
@@ -106,15 +156,18 @@ export function GarmentStudio3D(props: StudioProps) {
     if (gesture.draggingLogo && props.addLogo) {
       const point = pointFromPointer(event.clientX, event.clientY);
       if (point) props.onLogoPlace(props.placement, point.x, point.y, point.surface);
+    } else if (gesture.moved) {
+      setAngleFromPointer(event.clientX, gesture.x, gesture.angle);
     }
   };
+
   const handlePointerUp = (event: PointerEvent<SVGSVGElement>) => {
     const gesture = gestureRef.current;
     if (!gesture) return;
     if (!gesture.moved && !gesture.draggingLogo) {
       const point = pointFromPointer(event.clientX, event.clientY);
       if (point && Math.abs(point.x) < 1.18 && point.y > -0.9 && point.y < 0.88) {
-        if (props.addLogo) {
+        if (props.addLogo && !sideView) {
           const placement: Placement =
             point.x < -0.57
               ? "Left Sleeve"
@@ -128,155 +181,242 @@ export function GarmentStudio3D(props: StudioProps) {
           props.onLogoPlace(placement, point.x, point.y, point.surface);
           props.onZoneSelect("Logo");
         } else {
-          props.onZoneSelect(
-            Math.abs(point.x) > 0.42 ? "Sleeves" : point.y > 0.68 ? "Collar" : "Body",
-          );
+          const sideSleeve =
+            sideView &&
+            point.y > -0.82 &&
+            (selectedView === "Left Side" ? point.x < -0.35 : point.x > 0.35);
+          const selectedZone: StudioZone = sideSleeve
+            ? selectedView === "Left Side"
+              ? "Left Sleeve"
+              : "Right Sleeve"
+            : sideView
+              ? point.y > 0.68
+                ? "Collar"
+                : "Body"
+              : point.y > 0.68
+                ? "Collar"
+                : Math.abs(point.x) > 0.4 && point.y > 0.3
+                  ? point.x < 0
+                    ? "Left Sleeve"
+                    : "Right Sleeve"
+                  : "Body";
+          props.onZoneSelect(selectedZone);
         }
       }
     }
     gestureRef.current = null;
   };
+
   const selectView = (view: StudioView) => {
-    setSelectedView(view);
-    props.onViewChange(view === "Back" ? "Back" : "Front");
+    setAngle(GARMENT_VIEW_ANGLES[view]);
+    props.onViewChange(view);
   };
 
-  const outline = props.activeZone === "Body" ? "#FF6A00" : "#334155";
-  const sleeveOutline = props.activeZone === "Sleeves" ? "#FF6A00" : "#334155";
+  const sleeveStroke = (zone: StudioZone) =>
+    props.activeZone === zone || props.activeZone === "Sleeves" ? "#FF6A00" : "none";
   const panelOutline = props.activeZone === "Panels" ? "#FF6A00" : "#526176";
-  const mirroredSide = selectedView === "Right Side";
+  const sleeveHemY = longSleeves ? 435 : 250;
+  const logo = (visibleSurface: Surface) =>
+    props.addLogo && props.logoSurface === visibleSurface ? (
+      <g transform={`translate(${logoPoint.x} ${logoPoint.y})`} pointerEvents="none">
+        {props.logoDataUrl ? (
+          <image
+            href={props.logoDataUrl}
+            x={-props.logoSize / 2}
+            y={-props.logoSize / 2}
+            width={props.logoSize}
+            height={props.logoSize}
+            preserveAspectRatio="xMidYMid meet"
+          />
+        ) : (
+          <text
+            textAnchor="middle"
+            dominantBaseline="central"
+            fill="#fff"
+            fontSize="12"
+            fontWeight="700"
+          >
+            {props.brand.slice(0, 16).toUpperCase()}
+          </text>
+        )}
+      </g>
+    ) : null;
 
   return (
     <div className="mx-auto w-full max-w-[520px] overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
       <div className="flex items-center justify-between border-b border-slate-100 px-3 py-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">
-        <span>2D Garment Studio · {selectedView}</span>
+        <span>Garment Studio · {selectedView}</span>
         <span>{props.gsm}</span>
       </div>
-      <svg
-        ref={svgRef}
-        viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
-        role="img"
-        aria-label={`${props.garment.name} ${selectedView.toLowerCase()} technical flat. Tap to place a logo or select a garment zone; drag a placed logo to adjust.`}
-        className="block h-auto w-full touch-none cursor-crosshair"
-        style={{ aspectRatio: `${WIDTH} / ${HEIGHT}` }}
-        onPointerDown={handlePointerDown}
-        onPointerMove={handlePointerMove}
-        onPointerUp={handlePointerUp}
-        onPointerCancel={() => {
-          gestureRef.current = null;
-        }}
-      >
-        <defs>
-          <clipPath id="garment-body-clip">
-            <path d={bodyPath} />
-          </clipPath>
-        </defs>
-        <rect width={WIDTH} height={HEIGHT} fill="#F8FAFC" />
-        {sideView ? (
-          <g transform={mirroredSide ? `translate(${WIDTH} 0) scale(-1 1)` : undefined}>
-            <path
-              d="M253 166 Q265 151 279 150 L294 159 Q306 171 311 193 L324 222 L316 251 L307 269 L311 438 Q310 466 294 477 L265 477 Q250 469 251 442 L253 278 Q239 265 235 242 L236 204 Q239 182 253 166 Z"
-              fill={props.primary}
-              stroke={outline}
-              strokeWidth="2"
-              strokeLinejoin="round"
-            />
-            <path
-              d={
-                longSleeves
-                  ? "M259 169 Q247 167 243 185 L230 228 Q227 239 235 247 L252 257 L265 227 L273 181 Z"
-                  : "M259 169 Q247 167 243 185 L231 217 L252 232 L269 198 Z"
+      <div className="overflow-hidden" style={{ perspective: "900px" }}>
+        <svg
+          ref={svgRef}
+          viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
+          role="img"
+          aria-label={`${props.garment.name} ${selectedView.toLowerCase()} technical flat. Drag to rotate; tap a garment zone to select or place a logo.`}
+          className="block h-auto w-full touch-none cursor-grab active:cursor-grabbing"
+          style={{
+            aspectRatio: `${WIDTH} / ${HEIGHT}`,
+            transform: `rotateY(${viewOffset}deg)`,
+            transition: "transform 90ms linear",
+          }}
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerUp}
+          onPointerCancel={() => {
+            gestureRef.current = null;
+          }}
+        >
+          <defs>
+            <clipPath id="garment-body-clip">
+              <path d={selectedBodyPath} />
+            </clipPath>
+            <linearGradient id="garment-drape" x1="0" x2="1" y1="0" y2="0">
+              <stop offset="0" stopColor="#0B1120" stopOpacity=".12" />
+              <stop offset=".18" stopColor="white" stopOpacity=".08" />
+              <stop offset=".5" stopColor="white" stopOpacity="0" />
+              <stop offset=".82" stopColor="white" stopOpacity=".07" />
+              <stop offset="1" stopColor="#0B1120" stopOpacity=".13" />
+            </linearGradient>
+          </defs>
+          <rect width={WIDTH} height={HEIGHT} fill="#F8FAFC" />
+          {sideView ? (
+            <g
+              transform={
+                selectedView === "Right Side" ? `translate(${WIDTH} 0) scale(-1 1)` : undefined
               }
-              fill={props.sleeveColor}
-              stroke={sleeveOutline}
-              strokeWidth="2"
-              strokeLinejoin="round"
-            />
-            <path
-              d="M251 249 Q265 257 309 250"
-              fill="none"
-              stroke="#64748B"
-              strokeWidth="1.2"
-              strokeDasharray="3 4"
-            />
-            <path
-              d="M259 466 Q281 472 304 465 M260 471 Q281 477 304 470"
-              fill="none"
-              stroke="#475569"
-              strokeWidth="1"
-            />
-            {longSleeves && (
+            >
               <path
-                d={`M232 ${cuffY - 5} Q241 ${cuffY + 1} 252 ${cuffY + 5} L248 ${cuffY + 16} Q238 ${cuffY + 12} 228 ${cuffY + 6} Z`}
-                fill={props.cuffColor}
-                stroke="#475569"
-                strokeWidth="1"
+                d={sideBodyPath}
+                fill={props.primary}
+                stroke={props.activeZone === "Body" ? "#FF6A00" : "#334155"}
+                strokeWidth="2"
+                strokeLinejoin="round"
               />
-            )}
-            {props.garment.id === "hoodie" && (
-              <path
-                d="M267 158 Q280 146 294 158 L300 178 Q281 187 260 177 Z"
-                fill={props.trim}
-                stroke="#334155"
-                strokeWidth="1.5"
-              />
-            )}
-            {props.addLogo && props.logoSurface === surface && (
-              <g transform={`translate(${logoPoint.x} ${logoPoint.y})`}>
-                {props.logoDataUrl ? (
-                  <image
-                    href={props.logoDataUrl}
-                    x={-props.logoSize / 2}
-                    y={-props.logoSize / 2}
-                    width={props.logoSize}
-                    height={props.logoSize}
-                    preserveAspectRatio="xMidYMid meet"
-                  />
-                ) : (
-                  <text
-                    textAnchor="middle"
-                    dominantBaseline="central"
-                    fill="#fff"
-                    fontSize="12"
-                    fontWeight="700"
-                  >
-                    {props.brand.slice(0, 16).toUpperCase()}
-                  </text>
-                )}
-              </g>
-            )}
-          </g>
-        ) : (
-          <g>
-            <g transform="translate(560 0) scale(-1 1)">
               {props.sleeveStyle !== "Sleeveless" && (
                 <path
-                  d={longSleeves ? longSleevePath : sleevePath}
+                  d={longSleeves ? longSideSleevePath : shortSideSleevePath}
                   fill={props.sleeveColor}
-                  stroke={sleeveOutline}
+                  stroke={sleeveStroke(
+                    selectedView === "Left Side" ? "Left Sleeve" : "Right Sleeve",
+                  )}
                   strokeWidth="2"
                   strokeLinejoin="round"
                 />
               )}
               <path
-                d={bodyPath}
+                d="M238 264 Q244 278 240 302 L236 446"
+                fill="none"
+                stroke="#64748B"
+                strokeWidth="1.2"
+                strokeDasharray="3 4"
+              />
+              {longSleeves && (
+                <path
+                  d={`M199 ${sleeveHemY - 5} Q211 ${sleeveHemY + 1} 232 ${sleeveHemY + 4} L229 ${sleeveHemY + 14} Q210 ${sleeveHemY + 12} 196 ${sleeveHemY + 6} Z`}
+                  fill={props.cuffColor}
+                  stroke="#475569"
+                  strokeWidth="1"
+                />
+              )}
+              <path
+                d="M250 464 Q280 473 310 464 M251 469 Q280 478 309 469"
+                fill="none"
+                stroke="#475569"
+                strokeWidth="1"
+              />
+              <path
+                d="M255 154 Q279 163 301 157"
+                fill="none"
+                stroke={props.trim}
+                strokeWidth="5"
+                strokeLinecap="round"
+              />
+              <path
+                d="M253 160 Q279 169 303 162"
+                fill="none"
+                stroke={props.trim}
+                strokeWidth="1.5"
+                strokeLinecap="round"
+              />
+              {props.garment.id === "hoodie" && (
+                <path
+                  d="M259 158 Q279 145 298 158 L306 181 Q280 190 252 179 Z"
+                  fill={props.trim}
+                  stroke="#334155"
+                  strokeWidth="1.5"
+                />
+              )}
+            </g>
+          ) : (
+            <g>
+              <path
+                d={selectedBodyPath}
                 fill={props.primary}
-                stroke={outline}
+                stroke={props.activeZone === "Body" ? "#FF6A00" : "#334155"}
                 strokeWidth="2"
                 strokeLinejoin="round"
               />
+              {props.sleeveStyle !== "Sleeveless" && (
+                <>
+                  <path
+                    d={sleevePanel}
+                    fill={props.sleeveColor}
+                    stroke={sleeveStroke("Left Sleeve")}
+                    strokeWidth={sleeveStroke("Left Sleeve") === "none" ? 0 : 2}
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d={sleevePanel}
+                    transform={`translate(${WIDTH} 0) scale(-1 1)`}
+                    fill={props.sleeveColor}
+                    stroke={sleeveStroke("Right Sleeve")}
+                    strokeWidth={sleeveStroke("Right Sleeve") === "none" ? 0 : 2}
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M194 163 Q213 181 195 221 M366 163 Q347 181 365 221"
+                    fill="none"
+                    stroke="#64748B"
+                    strokeWidth="1.1"
+                    strokeDasharray="3 4"
+                  />
+                  <path
+                    d={`M124 ${sleeveHemY} Q141 ${sleeveHemY + 8} 158 ${sleeveHemY}`}
+                    fill="none"
+                    stroke="#475569"
+                    strokeWidth="1.4"
+                  />
+                  <path
+                    d={`M436 ${sleeveHemY} Q419 ${sleeveHemY + 8} 402 ${sleeveHemY}`}
+                    fill="none"
+                    stroke="#475569"
+                    strokeWidth="1.4"
+                  />
+                  {longSleeves && (
+                    <g fill={props.cuffColor} stroke="#475569" strokeWidth="1">
+                      <path
+                        d={`M122 ${sleeveHemY - 7} L156 ${sleeveHemY - 7} L158 ${sleeveHemY + 11} L126 ${sleeveHemY + 12} Z`}
+                      />
+                      <path
+                        d={`M438 ${sleeveHemY - 7} L404 ${sleeveHemY - 7} L402 ${sleeveHemY + 11} L434 ${sleeveHemY + 12} Z`}
+                      />
+                    </g>
+                  )}
+                </>
+              )}
               {props.addPanels && (
                 <g clipPath="url(#garment-body-clip)">
                   {props.panelStyle === "Side Mesh Panels" ? (
                     <>
                       <path
-                        d="M198 205 L225 201 L224 463 L200 461 Z"
+                        d="M194 216 L220 210 L220 464 L197 461 Z"
                         fill={props.panelColor}
                         stroke={panelOutline}
                         strokeWidth="1.5"
                       />
                       <path
-                        d="M362 205 L335 201 L336 463 L360 461 Z"
+                        d="M366 216 L340 210 L340 464 L363 461 Z"
                         fill={props.panelColor}
                         stroke={panelOutline}
                         strokeWidth="1.5"
@@ -317,31 +457,21 @@ export function GarmentStudio3D(props: StudioProps) {
                   )}
                   {props.stripeStyle === "Double Cuff Stripes" && longSleeves && (
                     <path
-                      d={`M116 ${cuffY - 13} L146 ${cuffY - 13} M116 ${cuffY - 4} L146 ${cuffY - 4} M414 ${cuffY - 13} L444 ${cuffY - 13} M414 ${cuffY - 4} L444 ${cuffY - 4}`}
+                      d={`M116 ${sleeveHemY - 13} L146 ${sleeveHemY - 13} M116 ${sleeveHemY - 4} L146 ${sleeveHemY - 4} M414 ${sleeveHemY - 13} L444 ${sleeveHemY - 13} M414 ${sleeveHemY - 4} L444 ${sleeveHemY - 4}`}
                     />
                   )}
-                </g>
-              )}
-              {props.sleeveStyle !== "Sleeveless" && longSleeves && (
-                <g fill={props.cuffColor} stroke="#475569" strokeWidth="1">
-                  <path
-                    d={`M114 ${cuffY - 7} L145 ${cuffY - 7} L148 ${cuffY + 11} L119 ${cuffY + 12} Z`}
-                  />
-                  <path
-                    d={`M415 ${cuffY - 7} L446 ${cuffY - 7} L441 ${cuffY + 12} L412 ${cuffY + 11} Z`}
-                  />
                 </g>
               )}
               {props.garment.id === "hoodie" && surface === "Front" && (
                 <>
                   <path
-                    d="M230 153 Q228 112 280 102 Q332 112 330 153 L310 174 Q280 166 250 174 Z"
+                    d="M230 151 Q228 112 280 102 Q332 112 330 151 L310 174 Q280 166 250 174 Z"
                     fill={props.trim}
                     stroke="#334155"
                     strokeWidth="2"
                   />
                   <path
-                    d="M280 112 L280 163 M235 366 Q280 351 325 366 L337 414 Q280 426 223 414 Z"
+                    d="M280 117 L280 165 M235 366 Q280 351 325 366 L337 414 Q280 426 223 414 Z"
                     fill={props.primary}
                     stroke="#526176"
                     strokeWidth="1.5"
@@ -358,7 +488,7 @@ export function GarmentStudio3D(props: StudioProps) {
               {props.garment.id === "track" && surface === "Front" && (
                 <>
                   <path
-                    d="M262 144 L262 468 M298 144 L298 468"
+                    d="M262 150 L262 468 M298 150 L298 468"
                     fill="none"
                     stroke={props.trim}
                     strokeWidth="3"
@@ -372,70 +502,41 @@ export function GarmentStudio3D(props: StudioProps) {
                   />
                 </>
               )}
+              <path
+                d={surface === "Front" ? frontCollar : backCollar}
+                fill={props.trim}
+                stroke="#526176"
+                strokeWidth="1.2"
+              />
+              <path
+                d={
+                  surface === "Front"
+                    ? "M236 145 Q249 163 280 163 Q311 163 324 145 M241 149 Q252 168 280 168 Q308 168 319 149"
+                    : "M236 145 Q250 154 280 154 Q310 154 324 145 M241 149 Q253 161 280 161 Q307 161 319 149"
+                }
+                fill="none"
+                stroke="#64748B"
+                strokeWidth="1"
+                strokeDasharray="2 2"
+                strokeLinecap="round"
+              />
+              <path
+                d="M280 169 L280 456"
+                fill="none"
+                stroke="url(#garment-drape)"
+                strokeWidth="52"
+              />
               {props.garment.id === "football" && surface === "Front" && (
                 <path
-                  d="M239 144 Q248 178 280 181 Q312 178 321 144"
+                  d="M242 145 L280 180 L318 145"
                   fill="none"
                   stroke={props.trim}
-                  strokeWidth="5"
+                  strokeWidth="3"
+                  strokeLinejoin="round"
                 />
               )}
               <path
-                d={surface === "Front" ? frontNeckline : backNeckline}
-                fill="none"
-                stroke={props.garment.id === "football" ? props.trim : "#64748B"}
-                strokeWidth={props.garment.id === "football" ? 4 : 1.5}
-                strokeLinecap="round"
-              />
-              {props.garment.id !== "football" && (
-                <>
-                  <path
-                    d={
-                      surface === "Front"
-                        ? "M235 139 Q241 178 280 182 Q319 178 325 139"
-                        : "M235 139 Q244 165 280 168 Q316 165 325 139"
-                    }
-                    fill="none"
-                    stroke={props.trim}
-                    strokeWidth="7"
-                    strokeLinecap="round"
-                  />
-                  <path
-                    d={
-                      surface === "Front"
-                        ? "M237 139 Q244 174 280 178 Q316 174 323 139"
-                        : "M237 139 Q246 162 280 164 Q314 162 323 139"
-                    }
-                    fill="none"
-                    stroke="#526176"
-                    strokeWidth="1"
-                    strokeDasharray="2 3"
-                  />
-                </>
-              )}
-              {props.sleeveStyle !== "Sleeveless" && (
-                <>
-                  <path
-                    d={
-                      longSleeves
-                        ? "M116 425 Q131 433 151 432 M410 432 Q429 433 444 425"
-                        : "M116 277 Q132 286 149 282 M411 282 Q428 286 444 277"
-                    }
-                    fill="none"
-                    stroke="#475569"
-                    strokeWidth="1.2"
-                  />
-                  <path
-                    d="M185 163 Q191 187 199 203 M375 163 Q369 187 361 203"
-                    fill="none"
-                    stroke="#64748B"
-                    strokeWidth="1.1"
-                    strokeDasharray="3 4"
-                  />
-                </>
-              )}
-              <path
-                d="M209 464 Q280 473 351 464 M211 469 Q280 478 349 469"
+                d="M207 467 Q280 477 353 467 M209 472 Q280 482 351 472"
                 fill="none"
                 stroke="#475569"
                 strokeWidth="1"
@@ -458,54 +559,51 @@ export function GarmentStudio3D(props: StudioProps) {
                 </g>
               )}
             </g>
-            {props.addLogo && props.logoSurface === surface && (
-              <g transform={`translate(${logoPoint.x} ${logoPoint.y})`}>
-                {props.logoDataUrl ? (
-                  <image
-                    href={props.logoDataUrl}
-                    x={-props.logoSize / 2}
-                    y={-props.logoSize / 2}
-                    width={props.logoSize}
-                    height={props.logoSize}
-                    preserveAspectRatio="xMidYMid meet"
-                  />
-                ) : (
-                  <text
-                    textAnchor="middle"
-                    dominantBaseline="central"
-                    fill="#fff"
-                    fontSize="12"
-                    fontWeight="700"
-                  >
-                    {props.brand.slice(0, 16).toUpperCase()}
-                  </text>
-                )}
-              </g>
-            )}
-          </g>
-        )}
-      </svg>
+          )}
+          {!sideView && logo(surface)}
+        </svg>
+      </div>
       <div
         className="grid grid-cols-4 gap-1 border-t border-slate-100 p-2"
         role="group"
         aria-label="Garment view"
       >
-        {(["Front", "Back", "Left Side", "Right Side"] as const).map((view) => (
+        {GARMENT_VIEWS.map((view) => (
           <Button
             key={view}
             type="button"
             size="sm"
             variant={selectedView === view ? "default" : "outline"}
+            aria-pressed={selectedView === view}
             onClick={() => selectView(view)}
           >
             {view}
           </Button>
         ))}
       </div>
+      <label className="block px-3 pb-2 text-[11px] font-semibold text-slate-500">
+        <span className="flex justify-between">
+          <span>360° rotation</span>
+          <span>{Math.round(normalizedAngle)}°</span>
+        </span>
+        <input
+          aria-label="Garment rotation angle"
+          className="mt-1 block w-full accent-[#FF6A00]"
+          type="range"
+          min="0"
+          max="359"
+          value={Math.round(normalizedAngle)}
+          onChange={(event) => {
+            const nextAngle = Number(event.target.value);
+            setAngle(nextAngle);
+            props.onViewChange(closestGarmentView(nextAngle));
+          }}
+        />
+      </label>
       <p className="pb-2 text-center text-[11px] text-slate-500">
         {props.addLogo
-          ? "Tap garment to place logo · drag placed logo to adjust"
-          : "Tap a garment zone to select"}
+          ? "Drag to rotate · tap a front/back zone to place your logo"
+          : "Drag to rotate · Tap a garment zone to select"}
       </p>
     </div>
   );
