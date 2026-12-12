@@ -18,7 +18,8 @@ import {
   Truck,
 } from "lucide-react";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { products, productImages, formatPrice, type Currency } from "@/lib/kitflow-data";
+import { ProductThumbnail } from "@/components/portal-ui";
+import { products, formatPrice, type Currency } from "@/lib/kitflow-data";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -41,7 +42,7 @@ export const Route = createFileRoute("/")({
   component: Index,
 });
 
-const categories = ["All Categories", "Sportswear", "Leather", "Combat Gear"] as const;
+const categories = ["All Categories", "Clothing", "Sportswear", "Leather"] as const;
 type ProductCategory = (typeof categories)[number];
 
 const doors = [
@@ -71,15 +72,6 @@ const doors = [
   },
 ];
 
-const productCategories: Record<string, ProductCategory> = {
-  p1: "Sportswear",
-  p2: "Leather",
-  p3: "Sportswear",
-  p4: "Combat Gear",
-  p5: "Sportswear",
-  p6: "Sportswear",
-};
-
 const productTrust = [
   "5 yrs verified",
   "4.9★ supplier rating",
@@ -97,7 +89,7 @@ function Index() {
     const query = appliedSearch.trim().toLowerCase();
     return products.filter((product) => {
       const matchesCategory =
-        category === "All Categories" || productCategories[product.id] === category;
+        category === "All Categories" || product.category === category;
       const matchesSearch =
         !query ||
         `${product.name} ${product.category} ${product.options.map((option) => option.label).join(" ")}`
@@ -294,8 +286,9 @@ function Index() {
                   <span className="block text-orange-400">Trade with proof.</span>
                 </h1>
                 <p className="mt-5 max-w-2xl text-base leading-7 text-blue-100/80 sm:text-lg">
-                  Discover world-class sportswear, leather and combat gear — made by verified
-                  Sialkot factories and backed by real production evidence.
+                  Source custom apparel, sportswear and leather products directly from Sialkot.
+                  Configure instant 2D/3D mockups, transparent MOQs and factory-ready tech packs
+                  before you place a sample order.
                 </p>
                 <div className="mt-7 flex flex-wrap items-center gap-x-5 gap-y-3 text-sm font-semibold text-white/90">
                   <span className="inline-flex items-center gap-2">
@@ -319,6 +312,19 @@ function Index() {
                 >
                   Explore verified products <ArrowDown aria-hidden="true" className="size-4" />
                 </a>
+                <div className="mt-8 grid gap-3 sm:grid-cols-2">
+                  {[
+                    ["Custom 2D + 3D mockups", "Preview product colors, panels and logo placement."],
+                    ["Direct factory pricing", "Clear sample estimates and MOQ by product."],
+                    ["Bilingual factory tech packs", "Share English + Urdu specs with karigars."],
+                    ["Worldwide export delivery", "Plan samples and export shipping with suppliers."],
+                  ].map(([title, detail]) => (
+                    <div key={title} className="rounded-xl border border-white/10 bg-white/[0.06] p-3">
+                      <p className="text-sm font-bold text-white">{title}</p>
+                      <p className="mt-1 text-xs leading-5 text-blue-100/70">{detail}</p>
+                    </div>
+                  ))}
+                </div>
               </div>
 
               <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-1">
@@ -388,10 +394,10 @@ function Index() {
                   <Sparkles aria-hidden="true" className="size-4" /> Sourced in Sialkot
                 </div>
                 <h2 className="mt-2 text-2xl font-black tracking-tight text-slate-900 dark:text-white sm:text-3xl">
-                  Trending verified products
+                  Sialkot B2B product catalog
                 </h2>
                 <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
-                  Factory-direct pricing, transparent specs and proof you can trust.
+                  17 distinct mockups across clothing, sportswear and Sialkot leather products.
                 </p>
               </div>
               <div className="flex flex-wrap gap-2">
@@ -435,27 +441,17 @@ function Index() {
             {visibleProducts.length ? (
               <div className="mt-7 grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
                 {visibleProducts.map((product) => {
-                  const image = productImages[product.id];
                   const bulkPrice = product.usd * 0.852;
                   return (
                     <article
                       key={product.id}
                       className="group overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm transition duration-200 hover:-translate-y-1 hover:shadow-xl hover:shadow-slate-900/10 dark:border-slate-800 dark:bg-slate-900 dark:hover:shadow-black/30"
                     >
-                      <div className="relative aspect-[1.72/1] overflow-hidden bg-slate-100 dark:bg-slate-800">
-                        <img
-                          src={image.src}
-                          alt={image.alt}
-                          loading="lazy"
-                          className="size-full object-cover transition duration-500 group-hover:scale-105"
-                        />
-                        <div className="absolute inset-0 bg-gradient-to-t from-slate-950/45 via-transparent to-transparent" />
+                      <div className="relative">
+                        <ProductThumbnail productId={product.id} />
                         <span className="absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full bg-white/95 px-2.5 py-1.5 text-[10px] font-bold text-slate-700 shadow-sm backdrop-blur">
                           <BadgeCheck aria-hidden="true" className="size-3.5 text-emerald-600" />{" "}
                           SpecProof™ verified
-                        </span>
-                        <span className="absolute bottom-3 left-3 rounded-md bg-slate-950/75 px-2.5 py-1 text-[10px] font-bold text-white backdrop-blur">
-                          {image.label}
                         </span>
                         <span className="absolute bottom-3 right-3 inline-flex items-center gap-1 rounded-md bg-white/95 px-2 py-1 text-[10px] font-bold text-slate-700">
                           <Star
@@ -505,7 +501,7 @@ function Index() {
                               <span className="ml-1.5 text-[10px] text-slate-500">/ pc</span>
                             </div>
                             <span className="text-[10px] font-semibold text-slate-500">
-                              {image.tier}
+                              500+ pcs
                             </span>
                           </div>
                         </div>
@@ -525,18 +521,13 @@ function Index() {
                           ))}
                         </div>
 
-                        <div className="mt-4 grid grid-cols-2 gap-2">
+                        <div className="mt-4">
                           <Link
                             to="/buyer"
-                            className="inline-flex items-center justify-center rounded-lg border border-slate-300 px-3 py-2.5 text-xs font-bold text-slate-700 transition hover:border-slate-500 dark:border-slate-700 dark:text-slate-200 dark:hover:border-slate-500"
+                            search={{ productId: product.garmentId }}
+                            className="inline-flex w-full items-center justify-center gap-1 rounded-lg bg-[#FF6A00] px-3 py-2.5 text-xs font-bold text-white transition hover:bg-orange-500"
                           >
-                            Get Sample
-                          </Link>
-                          <Link
-                            to="/buyer"
-                            className="inline-flex items-center justify-center gap-1 rounded-lg bg-[#FF6A00] px-3 py-2.5 text-xs font-bold text-white transition hover:bg-orange-500"
-                          >
-                            Contact Supplier <ArrowRight aria-hidden="true" className="size-3.5" />
+                            Customize This Product <ArrowRight aria-hidden="true" className="size-3.5" />
                           </Link>
                         </div>
                       </div>

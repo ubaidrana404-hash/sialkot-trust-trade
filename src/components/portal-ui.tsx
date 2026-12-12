@@ -3,7 +3,8 @@ import { Link } from "@tanstack/react-router";
 import { ArrowLeft, BadgeCheck, type LucideIcon } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { productImages } from "@/lib/kitflow-data";
+import { GarmentProductSvg } from "@/components/garment-product-svg";
+import { products } from "@/lib/kitflow-data";
 
 export function PortalHeader({ badge }: { badge: string }) {
   return (
@@ -86,12 +87,44 @@ export function OrderMilestones({ active = 2 }: { active?: number }) {
 }
 
 export function ProductThumbnail({ productId }: { productId: string }) {
-  const image = productImages[productId];
-  if (!image) return null;
+  const product = products.find((item) => item.id === productId);
+  if (!product) return null;
   return (
-    <div className="relative overflow-hidden rounded-lg bg-slate-100 dark:bg-slate-800">
-      <img src={image.src} alt={image.alt} loading="lazy" className="aspect-[16/9] w-full object-cover transition duration-500 hover:scale-[1.03]" />
-      <span className="absolute bottom-2 left-2 rounded-md bg-[#0F172A]/85 px-2 py-1 text-[10px] font-bold text-white backdrop-blur">{image.label}</span>
+    <div className="relative aspect-[1.72/1] overflow-hidden rounded-lg bg-[#0B1120]">
+      <svg
+        viewBox="0 0 560 620"
+        role="img"
+        aria-label={`${product.name} technical mockup`}
+        className="size-full"
+        preserveAspectRatio="xMidYMid meet"
+      >
+        <GarmentProductSvg
+          productId={product.garmentId}
+          view="Front"
+          primary="#165DCE"
+          trim="#F5F5F4"
+          sleeveColor="#165DCE"
+          cuffColor="#F5F5F4"
+          panelColor="#14213D"
+          stripeColor="#FF6A00"
+          stripeWidth={3}
+          addPanels={false}
+          addStripes={false}
+          addLogo={false}
+          addBackPrint={false}
+          brand=""
+          logoDataUrl={null}
+          logoSize={38}
+          logoPositionX={0}
+          logoPositionY={0}
+          logoRotation={0}
+          logoSurface="Front"
+          backName=""
+          backNumber=""
+          activeZone="Body"
+          id={`catalog-${product.id}`}
+        />
+      </svg>
     </div>
   );
 }

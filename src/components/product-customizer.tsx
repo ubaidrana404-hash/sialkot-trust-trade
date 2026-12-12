@@ -499,92 +499,149 @@ function newSku() {
   return `KF-${new Date().toISOString().slice(2, 10).replaceAll("-", "")}-${suffix}`;
 }
 
+export function createDemoMakerSheet(): MakerSheetSpec {
+  const primary = { hex: "#165DCE", pantone: "2728 C" };
+  const trim = { hex: "#F5F5F4", pantone: "663 C" };
+  const accent = { hex: "#FF6A00", pantone: "151 C" };
+  const logoPlacements: MakerSheetSpec["logoPlacements"] = {
+    Front: { placement: "Left Chest", x: -0.2, y: 0.36, size: 38, rotation: 0 },
+    "Right Side": { placement: "Right Side", x: 0, y: 0.12, size: 38, rotation: 0 },
+    Back: { placement: "Back", x: 0, y: 0.3, size: 38, rotation: 0 },
+    "Left Side": { placement: "Left Side", x: 0, y: 0.12, size: 38, rotation: 0 },
+    "Left Sleeve": { placement: "Left Sleeve", x: 0, y: 0.25, size: 38, rotation: 0 },
+    "Right Sleeve": { placement: "Right Sleeve", x: 0, y: 0.25, size: 38, rotation: 0 },
+  };
+  return {
+    sku: "DEMO-KF-001",
+    garmentId: "hoodie",
+    product: "Pullover Hoodie",
+    brand: "Sialkot sample",
+    primary,
+    trim,
+    accent,
+    material: "280 GSM Cotton Fleece",
+    gsm: "280 GSM",
+    stitching: "5-thread overlock · coverstitch hems",
+    logoPlacement: "Left Chest",
+    logoDataUrl: null,
+    logoSize: 38,
+    logoPositionX: -0.2,
+    logoPositionY: 0.36,
+    logoRotation: 0,
+    logoSurface: "Front",
+    logoPlacements,
+    customizeSleeves: false,
+    sleeveStyle: "Long Sleeve",
+    sleeveColor: primary,
+    cuffColor: trim,
+    addPanels: false,
+    panelStyle: "Side Mesh Panels",
+    panelColor: primary,
+    addStripes: false,
+    stripeStyle: "Shoulder Piping",
+    stripeColor: accent,
+    stripeWidth: 3,
+    addLogo: false,
+    addBackPrint: false,
+    backName: "",
+    backNumber: "",
+    view: "Front",
+    viewSpecs: getProductViews("hoodie"),
+    sizeBreakdown: { ...sizeBreakdown },
+    fobUsd: 11.5,
+    laborPkr: 680,
+    techPack: null,
+  };
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
 
 function isShareableMakerSheet(value: unknown): value is MakerSheetSpec {
-  if (!isRecord(value) || !isRecord(value.logoPlacements)) return false;
+  if (!isRecord(value)) return false;
+  const placements = value["logoPlacements"];
+  if (!isRecord(placements)) return false;
   const isColor = (candidate: unknown) =>
     isRecord(candidate) &&
-    typeof candidate.hex === "string" &&
-    /^#[0-9a-f]{6}$/i.test(candidate.hex) &&
-    typeof candidate.pantone === "string";
+    typeof candidate["hex"] === "string" &&
+    /^#[0-9a-f]{6}$/i.test(candidate["hex"]) &&
+    typeof candidate["pantone"] === "string";
   const isLogoSpec = (candidate: unknown) =>
     isRecord(candidate) &&
-    logoPlacements.some((placement) => placement === candidate.placement) &&
-    typeof candidate.x === "number" &&
-    Number.isFinite(candidate.x) &&
-    Math.abs(candidate.x) <= 1.1 &&
-    typeof candidate.y === "number" &&
-    Number.isFinite(candidate.y) &&
-    typeof candidate.size === "number" &&
-    candidate.size >= 16 &&
-    candidate.size <= 120 &&
-    typeof candidate.rotation === "number" &&
-    Number.isFinite(candidate.rotation) &&
-    candidate.rotation >= -180 &&
-    candidate.rotation <= 180;
+    logoPlacements.some((placement) => placement === candidate["placement"]) &&
+    typeof candidate["x"] === "number" &&
+    Number.isFinite(candidate["x"]) &&
+    Math.abs(candidate["x"]) <= 1.1 &&
+    typeof candidate["y"] === "number" &&
+    Number.isFinite(candidate["y"]) &&
+    typeof candidate["size"] === "number" &&
+    candidate["size"] >= 16 &&
+    candidate["size"] <= 120 &&
+    typeof candidate["rotation"] === "number" &&
+    Number.isFinite(candidate["rotation"]) &&
+    candidate["rotation"] >= -180 &&
+    candidate["rotation"] <= 180;
   const isStringArray = (candidate: unknown) =>
     Array.isArray(candidate) && candidate.every((item) => typeof item === "string");
   const isTechPack = (candidate: unknown) =>
     candidate === null ||
     (isRecord(candidate) &&
-      typeof candidate.sourceFile === "string" &&
-      (typeof candidate.garmentType === "string" || candidate.garmentType === null) &&
-      (typeof candidate.fabric === "string" || candidate.fabric === null) &&
-      (typeof candidate.gsm === "string" || candidate.gsm === null) &&
-      isStringArray(candidate.colors) &&
-      isStringArray(candidate.measurements) &&
-      isRecord(candidate.sizeBreakdown) &&
-      Object.values(candidate.sizeBreakdown).every(
+      typeof candidate["sourceFile"] === "string" &&
+      (typeof candidate["garmentType"] === "string" || candidate["garmentType"] === null) &&
+      (typeof candidate["fabric"] === "string" || candidate["fabric"] === null) &&
+      (typeof candidate["gsm"] === "string" || candidate["gsm"] === null) &&
+      isStringArray(candidate["colors"]) &&
+      isStringArray(candidate["measurements"]) &&
+      isRecord(candidate["sizeBreakdown"]) &&
+      Object.values(candidate["sizeBreakdown"]).every(
         (quantity) => typeof quantity === "number" && Number.isSafeInteger(quantity),
       ) &&
-      isStringArray(candidate.placements) &&
-      isStringArray(candidate.instructions) &&
-      typeof candidate.rawText === "string");
+      isStringArray(candidate["placements"]) &&
+      isStringArray(candidate["instructions"]) &&
+      typeof candidate["rawText"] === "string");
   return (
-    typeof value.sku === "string" &&
-    typeof value.garmentId === "string" &&
-    typeof value.product === "string" &&
-    typeof value.brand === "string" &&
-    GARMENT_VIEWS.every((view) => isLogoSpec(value.logoPlacements[view])) &&
-    isColor(value.primary) &&
-    isColor(value.trim) &&
-    isColor(value.accent) &&
-    isColor(value.sleeveColor) &&
-    isColor(value.cuffColor) &&
-    isColor(value.panelColor) &&
-    isColor(value.stripeColor) &&
-    typeof value.material === "string" &&
-    typeof value.gsm === "string" &&
-    typeof value.stitching === "string" &&
-    typeof value.addLogo === "boolean" &&
-    typeof value.addBackPrint === "boolean" &&
-    typeof value.backName === "string" &&
-    typeof value.backNumber === "string" &&
-    GARMENT_VIEWS.some((view) => view === value.view) &&
-    GARMENT_VIEWS.some((view) => view === value.logoSurface) &&
-    Array.isArray(value.viewSpecs) &&
-    value.viewSpecs.every(
+    typeof value["sku"] === "string" &&
+    typeof value["garmentId"] === "string" &&
+    typeof value["product"] === "string" &&
+    typeof value["brand"] === "string" &&
+    GARMENT_VIEWS.every((view) => isLogoSpec(placements[view])) &&
+    isColor(value["primary"]) &&
+    isColor(value["trim"]) &&
+    isColor(value["accent"]) &&
+    isColor(value["sleeveColor"]) &&
+    isColor(value["cuffColor"]) &&
+    isColor(value["panelColor"]) &&
+    isColor(value["stripeColor"]) &&
+    typeof value["material"] === "string" &&
+    typeof value["gsm"] === "string" &&
+    typeof value["stitching"] === "string" &&
+    typeof value["addLogo"] === "boolean" &&
+    typeof value["addBackPrint"] === "boolean" &&
+    typeof value["backName"] === "string" &&
+    typeof value["backNumber"] === "string" &&
+    GARMENT_VIEWS.some((view) => view === value["view"]) &&
+    GARMENT_VIEWS.some((view) => view === value["logoSurface"]) &&
+    Array.isArray(value["viewSpecs"]) &&
+    value["viewSpecs"].every(
       (view) => typeof view === "string" && GARMENT_VIEWS.some((knownView) => knownView === view),
     ) &&
-    isRecord(value.sizeBreakdown) &&
-    Object.values(value.sizeBreakdown).every(
+    isRecord(value["sizeBreakdown"]) &&
+    Object.values(value["sizeBreakdown"]).every(
       (quantity) => typeof quantity === "number" && Number.isSafeInteger(quantity),
     ) &&
-    typeof value.fobUsd === "number" &&
-    Number.isFinite(value.fobUsd) &&
-    typeof value.laborPkr === "number" &&
-    Number.isFinite(value.laborPkr) &&
-    typeof value.logoSize === "number" &&
-    typeof value.logoPositionX === "number" &&
-    typeof value.logoPositionY === "number" &&
-    typeof value.logoRotation === "number" &&
-    isTechPack(value.techPack) &&
-    (value.logoDataUrl === null ||
-      (typeof value.logoDataUrl === "string" &&
-        /^data:image\/(?:png|jpeg|svg\+xml);base64,/i.test(value.logoDataUrl)))
+    typeof value["fobUsd"] === "number" &&
+    Number.isFinite(value["fobUsd"]) &&
+    typeof value["laborPkr"] === "number" &&
+    Number.isFinite(value["laborPkr"]) &&
+    typeof value["logoSize"] === "number" &&
+    typeof value["logoPositionX"] === "number" &&
+    typeof value["logoPositionY"] === "number" &&
+    typeof value["logoRotation"] === "number" &&
+    isTechPack(value["techPack"]) &&
+    (value["logoDataUrl"] === null ||
+      (typeof value["logoDataUrl"] === "string" &&
+        /^data:image\/(?:png|jpeg|svg\+xml);base64,/i.test(value["logoDataUrl"])))
   );
 }
 
@@ -853,7 +910,15 @@ function UrduSpec({ label, value }: { label: string; value: string }) {
   );
 }
 
-function MakerSheetCard({ sheet }: { sheet: MakerSheetSpec }) {
+export function MakerSheetCard({
+  sheet,
+  hideFloorAction = false,
+  demo = false,
+}: {
+  sheet: MakerSheetSpec;
+  hideFloorAction?: boolean;
+  demo?: boolean;
+}) {
   const download = () => {
     const blob = new Blob([formatSheetText(sheet)], { type: "text/plain;charset=utf-8" });
     const url = URL.createObjectURL(blob);
@@ -905,8 +970,8 @@ function MakerSheetCard({ sheet }: { sheet: MakerSheetSpec }) {
                 : "not requested"}
             </p>
           </div>
-          <Badge className="bg-emerald-100 text-emerald-800 hover:bg-emerald-100">
-            Factory estimate
+          <Badge className={demo ? "bg-amber-100 text-amber-900 hover:bg-amber-100" : "bg-emerald-100 text-emerald-800 hover:bg-emerald-100"}>
+            {demo ? "Demo · sample only" : "Factory estimate"}
           </Badge>
         </div>
         <h4 className="mt-4 text-sm font-bold">Customized garment views · mockup positions</h4>
@@ -1132,10 +1197,12 @@ function MakerSheetCard({ sheet }: { sheet: MakerSheetSpec }) {
       </div>
       <style>{`@media print { body * { visibility: hidden !important; } #maker-sheet-print, #maker-sheet-print * { visibility: visible !important; } #maker-sheet-print { position: absolute; inset: 0 auto auto 0; width: 100%; border: 0 !important; color: #0B1120 !important; background: white !important; } #maker-sheet-print [dir="rtl"] { font-family: "Noto Nastaliq Urdu", serif; } #maker-sheet-print details:not([open]) > :not(summary) { display: block !important; } }`}</style>
       <div className="mt-4 flex flex-wrap gap-2 print:hidden">
-        <Button className="bg-[#FF6A00] text-white hover:bg-orange-500" onClick={sendToMakerFloor}>
-          <ArrowRight className="mr-2 size-4" />
-          Send to Door C (Karigar Floor)
-        </Button>
+        {!hideFloorAction && (
+          <Button className="bg-[#FF6A00] text-white hover:bg-orange-500" onClick={sendToMakerFloor}>
+            <ArrowRight className="mr-2 size-4" />
+            Send to Door C (Karigar Floor)
+          </Button>
+        )}
         <Button variant="outline" onClick={() => void copySummary()}>
           Copy WhatsApp Buyer Summary
         </Button>
@@ -1154,11 +1221,15 @@ function MakerSheetCard({ sheet }: { sheet: MakerSheetSpec }) {
 
 export function ProductCustomizer({
   submitLabel = "Generate Maker Sheet & Buyer Quote",
+  initialProductId,
 }: {
   submitLabel?: string;
+  initialProductId?: string;
 }) {
-  const [garmentId, setGarmentId] = useState(garments[0].id);
-  const [category, setCategory] = useState<ProductCategory>(garments[0].category);
+  const initialGarment =
+    garments.find((item) => item.id === initialProductId) ?? garments[0];
+  const [garmentId, setGarmentId] = useState(initialGarment.id);
+  const [category, setCategory] = useState<ProductCategory>(initialGarment.category);
   const garment = garments.find((item) => item.id === garmentId) ?? garments[0];
   const categoryGarments = garments.filter((item) => item.category === category);
   const [materialIndex, setMaterialIndex] = useState(0);
@@ -1427,8 +1498,18 @@ export function ProductCustomizer({
     laborPkr: material.laborPkr,
     techPack,
   });
+  const persistMakerSheet = (draft: MakerSheetSpec) => {
+    try {
+      window.localStorage.setItem("kitflow-latest-maker-sheet", JSON.stringify(draft));
+    } catch (error) {
+      console.error("Could not save the latest maker sheet", error);
+      toast.error("The sheet is ready, but could not be saved for the Maker portal.");
+    }
+  };
   const generate = () => {
-    setSheet(buildSheet());
+    const draft = buildSheet();
+    setSheet(draft);
+    persistMakerSheet(draft);
     toast.success("Maker sheet and buyer quote generated");
   };
   const openSharePreview = () => {
@@ -1499,11 +1580,139 @@ export function ProductCustomizer({
           specifications with your factory.
         </p>
       </div>
-      <div className="grid gap-5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900 lg:grid-cols-[minmax(0,1.1fr)_minmax(300px,0.9fr)] lg:p-6">
-        <div className="grid content-start gap-3 sm:grid-cols-2">
+      <div className="grid gap-5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:grid-cols-2 lg:p-6">
+        <div className="contents">
+          <div className="order-1 grid gap-3 rounded-xl border border-[#0B1120] bg-[#0B1120] p-4 text-white sm:col-span-2 sm:grid-cols-2">
+            <p className="text-sm font-bold sm:col-span-2">1 · Product category & item</p>
+            <label className="text-sm font-semibold">
+              Product category
+              <Select
+                value={category}
+                onValueChange={(value) => {
+                  const nextCategory = value as ProductCategory;
+                  const firstProduct = garments.find((item) => item.category === nextCategory);
+                  if (!firstProduct) {
+                    toast.error("No products are available in this category.");
+                    return;
+                  }
+                  setCategory(nextCategory);
+                  setGarmentId(firstProduct.id);
+                  setMaterialIndex(0);
+                  setView("Front");
+                  setSheet(null);
+                }}
+              >
+                <SelectTrigger
+                  className="mt-2 h-11 border-white/20 bg-white/10 text-white"
+                  aria-label="Product category"
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {productCategories.map((item) => (
+                    <SelectItem key={item} value={item}>
+                      {item}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </label>
+            <label className="text-sm font-semibold">
+              Product item
+              <Select
+                value={garmentId}
+                onValueChange={(value) => {
+                  const selected = categoryGarments.find((item) => item.id === value);
+                  if (!selected) {
+                    toast.error("Select an item from the active product category.");
+                    return;
+                  }
+                  setGarmentId(value);
+                  setMaterialIndex(0);
+                  setView("Front");
+                  setSheet(null);
+                }}
+              >
+                <SelectTrigger
+                  className="mt-2 h-11 border-white/20 bg-white/10 text-white"
+                  aria-label="Product item"
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {categoryGarments.map((item) => (
+                    <SelectItem key={item.id} value={item.id}>
+                      {item.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </label>
+          </div>
+          <label className="order-2 text-sm font-semibold sm:col-span-2">
+            2 · Fabric / material & GSM
+            <Select
+              value={String(materialIndex)}
+              onValueChange={(value) => {
+                setMaterialIndex(Number(value));
+                setSheet(null);
+              }}
+            >
+              <SelectTrigger className="mt-2 h-11" aria-label="Fabric GSM or material">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {garment.materials.map((option, index) => (
+                  <SelectItem key={option.label} value={String(index)}>
+                    {option.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </label>
+          <div className="order-3 sm:col-span-2">
+            <p className="mb-2 text-sm font-bold">3 · Live mockup studio preview</p>
+            <GarmentStudio3D
+              garment={garment}
+              primary={primary}
+              trim={trim}
+              sleeveColor={customizeSleeves ? sleeveColor : primary}
+              cuffColor={cuffColor}
+              panelColor={panelColor}
+              stripeColor={stripeColor}
+              sleeveStyle={customizeSleeves ? sleeveStyle : "Short Sleeve"}
+              panelStyle={panelStyle}
+              stripeStyle={stripeStyle}
+              stripeWidth={stripeWidth}
+              addPanels={addPanels}
+              addStripes={addStripes}
+              addLogo={addLogo}
+              addBackPrint={addBackPrint}
+              gsm={material.gsm}
+              brand={brand}
+              placement={currentLogo.placement}
+              logoDataUrl={logoDataUrl}
+              logoSize={currentLogo.size}
+              logoPositionX={currentLogo.x}
+              logoPositionY={currentLogo.y}
+              logoRotation={currentLogo.rotation}
+              logoSurface={view}
+              backName={backName}
+              backNumber={backNumber}
+              view={view}
+              activeZone={activeZone}
+              onZoneSelect={updateZone}
+              onViewChange={(next) => {
+                setView(next);
+                setSheet(null);
+              }}
+              onLogoPlace={placeLogoAt}
+              onLogoRotate={(rotation) => updateCurrentLogo({ rotation })}
+            />
+          </div>
           <fieldset
             id="editor-body"
-            className={editorClass("Body")}
+            className={`${editorClass("Body")} order-4`}
             onFocus={() => setActiveZone("Body")}
           >
             <legend className="px-1 text-sm font-semibold">Body color</legend>
@@ -1519,7 +1728,7 @@ export function ProductCustomizer({
           </fieldset>
           <fieldset
             id="editor-collar"
-            className={editorClass("Collar")}
+            className={`${editorClass("Collar")} order-4`}
             onFocus={() => setActiveZone("Collar")}
           >
             <legend className="px-1 text-sm font-semibold">Collar / cuff color</legend>
@@ -1534,7 +1743,7 @@ export function ProductCustomizer({
               }}
             />
           </fieldset>
-          <div className="space-y-3 sm:col-span-2">
+          <div className="order-4 space-y-3 sm:col-span-2">
             <fieldset id="editor-sleeves" className={`${editorClass("Sleeves")} space-y-3`}>
               <legend className="px-1 text-sm font-semibold">Sleeve options</legend>
               <label className="flex items-center justify-between gap-3 text-sm font-semibold">
@@ -1844,7 +2053,7 @@ export function ProductCustomizer({
             </fieldset>
           </div>
           <div
-            className="rounded-xl border border-dashed border-slate-400 bg-[#0B1120] p-4 text-white shadow-sm sm:col-span-2"
+            className="order-5 rounded-xl border border-dashed border-slate-400 bg-[#0B1120] p-4 text-white shadow-sm sm:col-span-2"
             onDragOver={(event) => event.preventDefault()}
             onDrop={(event) => {
               event.preventDefault();
@@ -1903,132 +2112,6 @@ export function ProductCustomizer({
               </div>
             )}
           </div>
-          <div className="grid gap-3 rounded-xl border border-[#0B1120] bg-[#0B1120] p-4 text-white sm:col-span-2 sm:grid-cols-2">
-            <label className="text-sm font-semibold">
-              Product category
-              <Select
-                value={category}
-                onValueChange={(value) => {
-                  const nextCategory = value as ProductCategory;
-                  const firstProduct = garments.find((item) => item.category === nextCategory);
-                  if (!firstProduct) {
-                    toast.error("No products are available in this category.");
-                    return;
-                  }
-                  setCategory(nextCategory);
-                  setGarmentId(firstProduct.id);
-                  setMaterialIndex(0);
-                  setView("Front");
-                  setSheet(null);
-                }}
-              >
-                <SelectTrigger
-                  className="mt-2 h-11 border-white/20 bg-white/10 text-white"
-                  aria-label="Product category"
-                >
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {productCategories.map((item) => (
-                    <SelectItem key={item} value={item}>
-                      {item}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </label>
-            <label className="text-sm font-semibold">
-              Product item
-              <Select
-                value={garmentId}
-                onValueChange={(value) => {
-                  const selected = categoryGarments.find((item) => item.id === value);
-                  if (!selected) {
-                    toast.error("Select an item from the active product category.");
-                    return;
-                  }
-                  setGarmentId(value);
-                  setMaterialIndex(0);
-                  setView("Front");
-                  setSheet(null);
-                }}
-              >
-                <SelectTrigger
-                  className="mt-2 h-11 border-white/20 bg-white/10 text-white"
-                  aria-label="Product item"
-                >
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {categoryGarments.map((item) => (
-                    <SelectItem key={item.id} value={item.id}>
-                      {item.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </label>
-          </div>
-          <label className="text-sm font-semibold sm:col-span-2">
-            Fabric / material
-            <Select
-              value={String(materialIndex)}
-              onValueChange={(value) => {
-                setMaterialIndex(Number(value));
-                setSheet(null);
-              }}
-            >
-              <SelectTrigger className="mt-2 h-11" aria-label="Fabric GSM or material">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {garment.materials.map((option, index) => (
-                  <SelectItem key={option.label} value={String(index)}>
-                    {option.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </label>
-        </div>
-        <div className="lg:sticky lg:top-4 lg:self-start">
-          <GarmentStudio3D
-            garment={garment}
-            primary={primary}
-            trim={trim}
-            sleeveColor={customizeSleeves ? sleeveColor : primary}
-            cuffColor={cuffColor}
-            panelColor={panelColor}
-            stripeColor={stripeColor}
-            sleeveStyle={customizeSleeves ? sleeveStyle : "Short Sleeve"}
-            panelStyle={panelStyle}
-            stripeStyle={stripeStyle}
-            stripeWidth={stripeWidth}
-            addPanels={addPanels}
-            addStripes={addStripes}
-            addLogo={addLogo}
-            addBackPrint={addBackPrint}
-            gsm={material.gsm}
-            brand={brand}
-            placement={currentLogo.placement}
-            logoDataUrl={logoDataUrl}
-            logoSize={currentLogo.size}
-            logoPositionX={currentLogo.x}
-            logoPositionY={currentLogo.y}
-            logoRotation={currentLogo.rotation}
-            logoSurface={view}
-            backName={backName}
-            backNumber={backNumber}
-            view={view}
-            activeZone={activeZone}
-            onZoneSelect={updateZone}
-            onViewChange={(next) => {
-              setView(next);
-              setSheet(null);
-            }}
-            onLogoPlace={placeLogoAt}
-            onLogoRotate={(rotation) => updateCurrentLogo({ rotation })}
-          />
         </div>
       </div>
       <div className="mt-4 space-y-3">
@@ -2056,7 +2139,9 @@ export function ProductCustomizer({
           type="button"
           className="h-12 w-full bg-[#FF6A00] text-base font-bold text-white shadow-md shadow-orange-500/20 hover:bg-orange-500"
           onClick={() => {
-            setSheet(buildSheet());
+            const draft = buildSheet();
+            setSheet(draft);
+            persistMakerSheet(draft);
             setProductPreviewOpen(true);
           }}
         >

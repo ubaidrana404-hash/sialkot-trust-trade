@@ -11,12 +11,12 @@ const ThemeContext = createContext<ThemeContextValue | null>(null);
 const STORAGE_KEY = "kitflow-theme";
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [isDark, setIsDark] = useState(false);
+  const [isDark, setIsDark] = useState(true);
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
     const storedTheme = window.localStorage.getItem(STORAGE_KEY);
-    const dark = storedTheme === "dark";
+    const dark = storedTheme !== "light";
     setIsDark(dark);
     document.documentElement.classList.toggle("dark", dark);
     setReady(true);

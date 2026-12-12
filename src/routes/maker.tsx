@@ -2,7 +2,7 @@ import { createFileRoute, useRouter, type ErrorComponentProps } from "@tanstack/
 import { useEffect, useState } from "react";
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Camera, Factory, PackageCheck, ShieldCheck } from "lucide-react";
+import { Camera, Factory, FileUp, PackageCheck, Printer, ShieldCheck, Download } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -11,8 +11,14 @@ import { CameraProof } from "@/components/camera-proof";
 import { PortalActionToolbar } from "@/components/portal-action-toolbar";
 import { MetricCard, PortalHeader, SpecProofBadge } from "@/components/portal-ui";
 import { UrduTranslator } from "@/components/urdu-translator";
-import { MakerSheetViews, type MakerSheetSpec } from "@/components/product-customizer";
+import {
+  createDemoMakerSheet,
+  MakerSheetViews,
+  type MakerSheetSpec,
+} from "@/components/product-customizer";
 import { GARMENT_VIEWS, type GarmentView } from "@/lib/garment-views";
+import { getProductViews, isGarmentProductId } from "@/lib/product-views";
+import { products } from "@/lib/kitflow-data";
 import type { TechPackDetails } from "@/lib/tech-pack-pdf";
 import { acceptJob, completeJob, setMachinesFree } from "@/lib/kitflow.functions";
 import { makerPortalQuery } from "@/lib/kitflow-queries";
@@ -85,9 +91,23 @@ function Maker() {
   const [pendingFree, setPendingFree] = useState<boolean | null>(null);
   const [cam, setCam] = useState<string | null>(null);
   const [incomingSheet, setIncomingSheet] = useState<MakerSheetSpec | null>(null);
+  const [isDemoSheet, setIsDemoSheet] = useState(false);
+  const [isReadingTechPack, setIsReadingTechPack] = useState(false);
   useEffect(() => {
-    if (!makerSheet) return;
     try {
+      if (!makerSheet) {
+        const saved = window.localStorage.getItem("kitflow-latest-maker-sheet");
+        const candidate = saved ? normalizeMakerSheet(JSON.parse(saved)) : null;
+        if (candidate) {
+          setIncomingSheet(candidate);
+          setIsDemoSheet(false);
+        } else {
+          if (saved) toast.error("The saved maker sheet could not be read; showing the demo sheet.");
+          setIncomingSheet(createDemoMakerSheet());
+          setIsDemoSheet(true);
+        }
+        return;
+      }
       const payload = makerSheet.startsWith("kitflow-maker-sheet:")
         ? window.sessionStorage.getItem(makerSheet)
         : makerSheet;
@@ -98,13 +118,76 @@ function Maker() {
         return;
       }
       const candidate = normalizeMakerSheet(JSON.parse(payload));
-      if (candidate) setIncomingSheet(candidate);
+      if (candidate) {
+        setIncomingSheet(candidate);
+        setIsDemoSheet(false);
+        try {
+          window.localStorage.setItem("kitflow-latest-maker-sheet", JSON.stringify(candidate));
+        } catch (error) {
+          console.error("Could not save the incoming maker sheet for later", error);
+          toast.error("The handoff loaded, but could not be saved for later.");
+        }
+      }
       else toast.error("The incoming maker sheet could not be read.");
     } catch (error) {
       console.error("Could not parse incoming maker sheet", error);
       toast.error("The incoming maker sheet could not be read.");
+      setIncomingSheet(createDemoMakerSheet());
+      setIsDemoSheet(true);
     }
   }, [makerSheet]);
+  const uploadMakerTechPack = async (file: File | undefined) => {
+    if (!file || !incomingSheet) return;
+    setIsReadingTechPack(true);
+    try {
+      const { extractTechPackPdf } = await import("@/lib/tech-pack-pdf");
+      const techPack = await extractTechPackPdf(file);
+      const detectedProductId = inferMakerProductId(techPack.garmentType ?? "");
+      const detectedProduct = products.find((product) => product.garmentId === detectedProductId);
+      const updatedSheet: MakerSheetSpec = {
+        ...incomingSheet,
+        ...(detectedProduct
+          ? {
+              garmentId: detectedProduct.garmentId,
+              product: detectedProduct.name,
+              viewSpecs: getProductViews(detectedProduct.garmentId),
+              view: "Front" as const,
+              logoSurface: "Front" as const,
+            }
+          : {}),
+        material: techPack.fabric ?? incomingSheet.material,
+        gsm: techPack.gsm ?? incomingSheet.gsm,
+        sizeBreakdown: { ...incomingSheet.sizeBreakdown, ...techPack.sizeBreakdown },
+        techPack,
+      };
+      setIncomingSheet(updatedSheet);
+      setIsDemoSheet(false);
+      try {
+        window.localStorage.setItem("kitflow-latest-maker-sheet", JSON.stringify(updatedSheet));
+      } catch (error) {
+        console.error("Could not save the updated maker sheet", error);
+        toast.error("The PDF was read, but the updated sheet could not be saved for later.");
+      }
+      toast.success("Tech pack read and maker sheet updated.");
+    } catch (error) {
+      console.error("Could not extract uploaded maker tech pack", error);
+      toast.error(error instanceof Error ? error.message : "Could not read the tech pack PDF.");
+    } finally {
+      setIsReadingTechPack(false);
+    }
+  };
+  const downloadMakerSheet = () => {
+    if (!incomingSheet) return;
+    const blob = new Blob([JSON.stringify(incomingSheet, null, 2)], {
+      type: "application/json;charset=utf-8",
+    });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = `${incomingSheet.sku}-karigar-sheet.json`;
+    anchor.click();
+    URL.revokeObjectURL(url);
+  };
   const free = toggle.isPending && pendingFree !== null ? pendingFree : data.maker.machines_free;
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950">
@@ -152,13 +235,45 @@ function Maker() {
         <div className="mt-5">
           <UrduTranslator />
         </div>
+        <section className="mt-5 rounded-xl border border-slate-700 bg-[#0B1120] p-4 text-white">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="font-bold">Tech Pack PDF · Auto-fill Maker Sheet</h2>
+              <p className="mt-1 text-xs leading-relaxed text-slate-300">
+                Extract product, fabric, GSM, size quantities and factory instructions into the
+                Karigar sheet.
+              </p>
+            </div>
+            <label
+              htmlFor="maker-techpack-upload"
+              className={`inline-flex h-10 cursor-pointer items-center rounded-md bg-[#FF6B00] px-3 text-sm font-bold text-white transition hover:bg-orange-500 ${isReadingTechPack ? "pointer-events-none opacity-60" : ""}`}
+            >
+              <FileUp className="mr-2 size-4" />
+              {isReadingTechPack ? "Reading PDF…" : "Upload Tech Pack PDF"}
+            </label>
+            <input
+              id="maker-techpack-upload"
+              className="sr-only"
+              type="file"
+              accept="application/pdf,.pdf"
+              disabled={isReadingTechPack || !incomingSheet}
+              onChange={(event) => {
+                void uploadMakerTechPack(event.currentTarget.files?.[0]);
+                event.currentTarget.value = "";
+              }}
+            />
+          </div>
+        </section>
         {incomingSheet && (
           <section
+            id="maker-sheet-print"
             className="mt-5 rounded-xl border-2 border-[#FF6A00] bg-white p-5 shadow-sm dark:bg-slate-900"
             aria-label="Incoming custom maker sheet"
           >
             <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#FF6A00]">
-              New custom sample · Door A/B handoff
+              {isDemoSheet
+                ? "Demo Karigar sheet · sample only"
+                : "Active customized product · Door A/B handoff"}
             </p>
             <h2 className="mt-1 text-lg font-extrabold">
               {incomingSheet.product} · {incomingSheet.sku}
@@ -210,61 +325,77 @@ function Maker() {
               />
             )}
             <p className="mt-1 text-sm">
-              Sample sizes S–XXL: {Object.values(incomingSheet.sizeBreakdown).join(" / ")} · Labor
-              estimate: PKR {incomingSheet.laborPkr.toLocaleString()} / pc
+              Karigar labor estimate: PKR {incomingSheet.laborPkr.toLocaleString()} / pc
             </p>
             <h3 className="mt-4 font-bold">Customized garment views · mockup placements</h3>
             <MakerSheetViews sheet={incomingSheet} />
+            <section className="mt-4 rounded-lg border border-sky-200 bg-sky-50/60 p-4 dark:border-sky-950 dark:bg-sky-950/20">
+              <h3 className="font-bold">Production specifications · تصنیعی تفصیلات</h3>
+              <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                <p className="text-sm">
+                  <strong>Garment type · لباس کی قسم:</strong>{" "}
+                  {incomingSheet.techPack?.garmentType ?? incomingSheet.product}
+                </p>
+                <p className="text-sm">
+                  <strong>Fabric & GSM · کپڑا اور وزن:</strong>{" "}
+                  {incomingSheet.techPack?.fabric ?? incomingSheet.material} ·{" "}
+                  {incomingSheet.techPack?.gsm ?? incomingSheet.gsm}
+                </p>
+                <p className="text-sm sm:col-span-2">
+                  <strong>Pantone / Hex colors · پینٹون / ہیکس رنگ:</strong>{" "}
+                  {incomingSheet.techPack?.colors.length
+                    ? incomingSheet.techPack.colors.join(" · ")
+                    : `Body ${incomingSheet.primary.pantone} (${incomingSheet.primary.hex}) · Trim ${incomingSheet.trim.pantone} (${incomingSheet.trim.hex}) · Accent ${incomingSheet.accent.pantone} (${incomingSheet.accent.hex})`}
+                </p>
+                <p className="text-sm sm:col-span-2">
+                  <strong>Cutting & stitching · کٹنگ اور سلائی:</strong>{" "}
+                  {incomingSheet.techPack?.instructions.join(" · ") || incomingSheet.stitching}
+                </p>
+                <p className="text-sm sm:col-span-2">
+                  <strong>Print / embroidery · پرنٹ / کڑھائی:</strong>{" "}
+                  {incomingSheet.techPack?.placements.join(" · ") ||
+                    (incomingSheet.addLogo
+                      ? `${incomingSheet.logoPlacement} · X ${incomingSheet.logoPositionX.toFixed(2)} / Y ${incomingSheet.logoPositionY.toFixed(2)} · ${incomingSheet.logoSize}px`
+                      : "No logo artwork specified")}
+                </p>
+              </div>
+              <p className="mt-3 font-urdu text-sm leading-loose" dir="rtl" lang="ur-PK">
+                لباس: {incomingSheet.product}۔ کپڑا: {incomingSheet.material} · وزن:{" "}
+                {incomingSheet.gsm}۔ تمام سائز، رنگ، کٹنگ، سلائی اور پرنٹ کی جگہ اصل شیٹ کے مطابق
+                رکھیں۔
+              </p>
+              <div className="mt-3 overflow-hidden rounded-lg border border-slate-300 dark:border-slate-700">
+                <p className="bg-slate-100 px-3 py-2 text-xs font-bold dark:bg-slate-800">
+                  Size breakdown · S–XXL
+                </p>
+                <div className="grid grid-cols-5 text-center text-xs">
+                  {Object.entries(incomingSheet.sizeBreakdown).map(([size, quantity]) => (
+                    <div key={size} className="border-r last:border-0">
+                      <p className="border-b bg-white px-1 py-2 font-bold dark:bg-slate-900">
+                        {size}
+                      </p>
+                      <p className="px-1 py-2 tabular-nums">{quantity}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </section>
             {incomingSheet.techPack && (
               <section className="mt-4 rounded-lg border border-orange-200 bg-orange-50/60 p-4 dark:border-orange-950 dark:bg-orange-950/20">
-                <h3 className="font-bold">Tech Pack PDF · factory specifications</h3>
+                <h3 className="font-bold">Tech Pack PDF · extracted file details</h3>
                 <p className="font-urdu text-lg leading-loose" dir="rtl" lang="ur-PK">
                   ٹیک پیک پی ڈی ایف · کارخانے کی ہدایات
                 </p>
                 <p className="mt-1 text-xs text-muted-foreground">
                   Source: {incomingSheet.techPack.sourceFile}
                 </p>
-                <div className="mt-3 grid gap-2 sm:grid-cols-2">
-                  <p className="text-sm">
-                    <strong>Garment type · لباس کی قسم:</strong>{" "}
-                    {incomingSheet.techPack.garmentType ?? incomingSheet.product}
-                  </p>
-                  <p className="text-sm">
-                    <strong>Fabric · کپڑا:</strong>{" "}
-                    {incomingSheet.techPack.fabric ?? incomingSheet.material}
-                  </p>
-                  <p className="text-sm">
-                    <strong>Weight · وزن:</strong> {incomingSheet.techPack.gsm ?? incomingSheet.gsm}{" "}
-                    · گرام فی مربع میٹر
-                  </p>
-                  <p className="text-sm">
-                    <strong>Colors / Pantone · رنگ / پینٹون:</strong>{" "}
-                    {incomingSheet.techPack.colors.join(" · ") || "Not specified"}
-                  </p>
-                  <p className="text-sm">
-                    <strong>Size quantities · سائز کے مطابق مقدار:</strong>{" "}
-                    {Object.entries(incomingSheet.techPack.sizeBreakdown)
-                      .map(([size, quantity]) => `${size}: ${quantity}`)
-                      .join(" · ") || "Use sample run breakdown"}
-                  </p>
-                  <p className="text-sm">
-                    <strong>Placement · پرنٹ / کڑھائی کی جگہ:</strong>{" "}
-                    {incomingSheet.techPack.placements.join(" · ") || "Not specified"}
-                  </p>
-                  <p className="text-sm sm:col-span-2">
-                    <strong>Factory notes · تیاری اور سلائی کی ہدایات:</strong>{" "}
-                    {incomingSheet.techPack.instructions.join(" · ") || "See extracted source text"}
-                  </p>
+                <div className="mt-3 grid gap-2">
                   <p className="text-sm sm:col-span-2">
                     <strong>Measurements · لباس کی پیمائش:</strong>{" "}
                     {incomingSheet.techPack.measurements.join(" · ") ||
-                      "Not supplied in source PDF"}
+                      "Not supplied in the source PDF"}
                   </p>
                 </div>
-                <p className="mt-3 font-urdu text-sm leading-loose" dir="rtl" lang="ur-PK">
-                  اصل ٹیک پیک کے مطابق کپڑا، رنگ، سائز اور سلائی کی تفصیلات پوری کریں۔ کسی ابہام کی
-                  صورت میں پیداوار سے پہلے تصدیق کریں۔
-                </p>
                 <details className="mt-3">
                   <summary className="cursor-pointer text-xs font-semibold">
                     Extracted PDF text · اصل PDF متن
@@ -276,9 +407,24 @@ function Maker() {
               </section>
             )}
             <p className="mt-3 text-xs text-muted-foreground">
-              Handoff preview only. Assigning this as a production job requires exporter review and
-              factory confirmation.
+              {isDemoSheet
+                ? "This example is for preview only. Upload a buyer tech pack or generate a design in the Customizer to replace it."
+                : "Handoff preview only. Assigning this as a production job requires exporter review and factory confirmation."}
             </p>
+            <div className="mt-4 flex flex-wrap gap-2 print:hidden">
+              <Button
+                className="bg-[#FF6A00] text-white hover:bg-orange-500"
+                onClick={() => window.print()}
+              >
+                <Printer className="mr-2 size-4" />
+                Print / Download Karigar PDF
+              </Button>
+              <Button variant="outline" onClick={downloadMakerSheet}>
+                <Download className="mr-2 size-4" />
+                Download sheet data
+              </Button>
+            </div>
+            <style>{`@media print { body * { visibility: hidden !important; } #maker-sheet-print, #maker-sheet-print * { visibility: visible !important; } #maker-sheet-print { position: absolute; inset: 0 auto auto 0; width: 100%; border: 0 !important; color: #0B1120 !important; background: white !important; } #maker-sheet-print [dir="rtl"] { font-family: "Noto Nastaliq Urdu", serif; } #maker-sheet-print details:not([open]) > :not(summary) { display: block !important; } }`}</style>
           </section>
         )}
         <div className="mt-5 grid gap-3 sm:grid-cols-3">
@@ -416,6 +562,30 @@ function Maker() {
   );
 }
 
+function inferMakerProductId(value: string): string | null {
+  if (isGarmentProductId(value)) return value;
+  const matchers: [string, RegExp][] = [
+    ["zip-hoodie", /\bzip[- ]?up hoodie\b/i],
+    ["hoodie", /\bpullover hoodie\b/i],
+    ["tee", /\b(?:crewneck|t[- ]?shirt|tee)\b/i],
+    ["polo", /\bpolo(?: shirt)?\b/i],
+    ["sweatshirt", /\bsweatshirt\b/i],
+    ["cargo-jogger", /\b(?:cargo|jogger) pants\b/i],
+    ["basketball-set", /\bbasketball\b/i],
+    ["soccer-kit", /\b(?:soccer kit|football kit|soccer jersey)\b/i],
+    ["hockey-jersey", /\b(?:hockey|american football) jersey\b/i],
+    ["track", /\btracksuit|track jacket\b/i],
+    ["compression", /\b(?:compression|rashguard|gym top)\b/i],
+    ["biker-jacket", /\b(?:biker|moto) jacket\b/i],
+    ["varsity-jacket", /\b(?:varsity|bomber) jacket\b/i],
+    ["racing-suit", /\bracing suit\b/i],
+    ["boxing-gloves", /\bboxing gloves?\b/i],
+    ["duffel", /\b(?:gym|duffel) bag\b/i],
+    ["football", /\bfootball jersey\b/i],
+  ];
+  return matchers.find(([, pattern]) => pattern.test(value))?.[0] ?? null;
+}
+
 function normalizeMakerSheet(value: unknown): MakerSheetSpec | null {
   if (typeof value !== "object" || value === null) return null;
   const sheet = value as {
@@ -466,10 +636,17 @@ function normalizeMakerSheet(value: unknown): MakerSheetSpec | null {
     typeof (color as { pantone?: unknown }).pantone === "string";
   const isLogoViewSpec = (
     candidate: unknown,
-  ): candidate is MakerSheetSpec["logoPlacements"][GarmentView] =>
-    typeof candidate === "object" &&
-    candidate !== null &&
-    [
+  ): candidate is MakerSheetSpec["logoPlacements"][GarmentView] => {
+    if (typeof candidate !== "object" || candidate === null) return false;
+    const spec = candidate as Record<string, unknown>;
+    const placement = spec["placement"];
+    const x = spec["x"];
+    const y = spec["y"];
+    const size = spec["size"];
+    const rotation = spec["rotation"];
+    return (
+      typeof placement === "string" &&
+      [
       "Left Chest",
       "Center Chest",
       "Sleeve",
@@ -478,36 +655,38 @@ function normalizeMakerSheet(value: unknown): MakerSheetSpec | null {
       "Right Sleeve",
       "Right Side",
       "Left Side",
-    ].includes(String((candidate as { placement?: unknown }).placement)) &&
-    typeof (candidate as { x?: unknown }).x === "number" &&
-    Number.isFinite((candidate as { x: number }).x) &&
-    typeof (candidate as { y?: unknown }).y === "number" &&
-    Number.isFinite((candidate as { y: number }).y) &&
-    typeof (candidate as { size?: unknown }).size === "number" &&
-    Number.isFinite((candidate as { size: number }).size) &&
-    typeof (candidate as { rotation?: unknown }).rotation === "number" &&
-    Number.isFinite((candidate as { rotation: number }).rotation);
+      ].includes(placement) &&
+      typeof x === "number" &&
+      Number.isFinite(x) &&
+      typeof y === "number" &&
+      Number.isFinite(y) &&
+      typeof size === "number" &&
+      Number.isFinite(size) &&
+      typeof rotation === "number" &&
+      Number.isFinite(rotation)
+    );
+  };
   const isTechPackDetails = (candidate: unknown): candidate is TechPackDetails => {
     if (typeof candidate !== "object" || candidate === null) return false;
     const details = candidate as Record<string, unknown>;
     const isStringArray = (value: unknown) =>
       Array.isArray(value) && value.every((item) => typeof item === "string");
-    const quantities = details.sizeBreakdown;
+    const quantities = details["sizeBreakdown"];
     return (
-      typeof details.sourceFile === "string" &&
-      (typeof details.garmentType === "string" || details.garmentType === null) &&
-      (typeof details.fabric === "string" || details.fabric === null) &&
-      (typeof details.gsm === "string" || details.gsm === null) &&
-      isStringArray(details.colors) &&
-      (details.measurements === undefined || isStringArray(details.measurements)) &&
+      typeof details["sourceFile"] === "string" &&
+      (typeof details["garmentType"] === "string" || details["garmentType"] === null) &&
+      (typeof details["fabric"] === "string" || details["fabric"] === null) &&
+      (typeof details["gsm"] === "string" || details["gsm"] === null) &&
+      isStringArray(details["colors"]) &&
+      (details["measurements"] === undefined || isStringArray(details["measurements"])) &&
       typeof quantities === "object" &&
       quantities !== null &&
       Object.values(quantities).every(
         (quantity) => typeof quantity === "number" && Number.isSafeInteger(quantity),
       ) &&
-      isStringArray(details.placements) &&
-      isStringArray(details.instructions) &&
-      typeof details.rawText === "string"
+      isStringArray(details["placements"]) &&
+      isStringArray(details["instructions"]) &&
+      typeof details["rawText"] === "string"
     );
   };
   const sizes = sheet.sizeBreakdown;
@@ -548,7 +727,12 @@ function normalizeMakerSheet(value: unknown): MakerSheetSpec | null {
     typeof candidate === "string" && options.some((option) => option === candidate);
   const optionalColor = (candidate: unknown, fallback: { hex: string; pantone: string }) =>
     colorSpec(candidate) ? candidate : fallback;
-  const logoSurface = isOneOf(sheet.logoSurface, GARMENT_VIEWS)
+  const garmentId =
+    typeof sheet.garmentId === "string" && isGarmentProductId(sheet.garmentId)
+      ? sheet.garmentId
+      : (inferMakerProductId(sheet.product) ?? "football");
+  const productViews = getProductViews(garmentId);
+  const logoSurface = isOneOf(sheet.logoSurface, productViews)
     ? sheet.logoSurface
     : sheet.logoPlacement === "Back"
       ? "Back"
@@ -604,17 +788,7 @@ function normalizeMakerSheet(value: unknown): MakerSheetSpec | null {
     : null;
   return {
     sku: sheet.sku,
-    garmentId:
-      typeof sheet.garmentId === "string" &&
-      ["football", "hoodie", "compression", "track"].includes(sheet.garmentId)
-        ? sheet.garmentId
-        : /hoodie|sweatshirt/i.test(sheet.product)
-          ? "hoodie"
-          : /track jacket/i.test(sheet.product)
-            ? "track"
-            : /compression/i.test(sheet.product)
-              ? "compression"
-              : "football",
+    garmentId,
     product: sheet.product,
     brand: sheet.brand,
     primary,
@@ -687,8 +861,8 @@ function normalizeMakerSheet(value: unknown): MakerSheetSpec | null {
         : Boolean(sheet.backName || sheet.backNumber),
     backName: typeof sheet.backName === "string" ? sheet.backName : "",
     backNumber: typeof sheet.backNumber === "string" ? sheet.backNumber : "",
-    view: isOneOf(sheet.view, GARMENT_VIEWS) ? sheet.view : "Front",
-    viewSpecs: GARMENT_VIEWS,
+    view: isOneOf(sheet.view, productViews) ? sheet.view : "Front",
+    viewSpecs: productViews,
     sizeBreakdown: sizes as Record<string, number>,
     fobUsd: sheet.fobUsd,
     laborPkr: sheet.laborPkr,

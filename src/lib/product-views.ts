@@ -16,6 +16,30 @@ const sleevedProducts = new Set([
   "tee",
 ]);
 
+const garmentProductIds = new Set([
+  "hoodie",
+  "zip-hoodie",
+  "tee",
+  "polo",
+  "sweatshirt",
+  "cargo-jogger",
+  "basketball-set",
+  "soccer-kit",
+  "track",
+  "compression",
+  "hockey-jersey",
+  "biker-jacket",
+  "varsity-jacket",
+  "racing-suit",
+  "boxing-gloves",
+  "duffel",
+  "football",
+]);
+
+export function isGarmentProductId(productId: string): boolean {
+  return garmentProductIds.has(productId);
+}
+
 export function getProductViews(productId: string): GarmentView[] {
   if (sleevedProducts.has(productId)) {
     return ["Front", "Right Side", "Back", "Left Side", "Left Sleeve", "Right Sleeve"];

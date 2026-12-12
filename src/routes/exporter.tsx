@@ -79,7 +79,6 @@ function Exporter() {
 function HomeHub({ go }: { go: (t: Tab) => void }) {
   const cards = [
     { title: "Find Buyers", desc: "8 new UK/US brands match your niches this week.", icon: Search, tab: "leads" as const },
-    { title: "Catalog & Order Links", desc: "6 live products · 3 buyers viewed today.", icon: Store, tab: "store" as const },
     { title: "Quality Proof & Vendors", desc: "12 karigars · 2 proofs awaiting review.", icon: BadgeCheck, tab: "orders" as const },
   ];
   const metrics = [["GSM test pass rate", 98], ["On-time delivery", 92], ["Buyer reviews", 95], ["Vendor proof coverage", 89]] as const;
@@ -97,7 +96,7 @@ function HomeHub({ go }: { go: (t: Tab) => void }) {
         <MetricCard title="Karigar Payouts" value="$12.8k" trend="On track" detail="Paid this month" icon={ShieldCheck} />
       </div>
       <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-2">
           {cards.map((c) => (
             <button key={c.title} onClick={() => go(c.tab)} className="rounded-xl border bg-card p-6 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-action hover:shadow-md">
               <c.icon className="size-8 text-primary" />

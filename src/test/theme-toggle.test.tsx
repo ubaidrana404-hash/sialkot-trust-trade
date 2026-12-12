@@ -17,22 +17,22 @@ describe("Theme toggle", () => {
       );
 
     const { unmount } = renderToggle();
-    const darkModeButton = await screen.findByRole("button", { name: "Switch to dark mode" });
-    expect(darkModeButton).toHaveAttribute("aria-pressed", "false");
-    fireEvent.click(darkModeButton);
+    const lightModeButton = await screen.findByRole("button", { name: "Switch to light mode" });
+    expect(lightModeButton).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(lightModeButton);
 
     await waitFor(() => {
-      expect(document.documentElement).toHaveClass("dark");
-      expect(window.localStorage.getItem("kitflow-theme")).toBe("dark");
-      expect(screen.getByRole("button", { name: "Switch to light mode" })).toHaveAttribute(
+      expect(document.documentElement).not.toHaveClass("dark");
+      expect(window.localStorage.getItem("kitflow-theme")).toBe("light");
+      expect(screen.getByRole("button", { name: "Switch to dark mode" })).toHaveAttribute(
         "aria-pressed",
-        "true",
+        "false",
       );
     });
 
     unmount();
     renderToggle();
-    await screen.findByRole("button", { name: "Switch to light mode" });
-    expect(document.documentElement).toHaveClass("dark");
+    await screen.findByRole("button", { name: "Switch to dark mode" });
+    expect(document.documentElement).not.toHaveClass("dark");
   });
 });

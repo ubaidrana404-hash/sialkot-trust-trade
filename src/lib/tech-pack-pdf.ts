@@ -100,8 +100,9 @@ export async function extractTechPackPdf(file: File): Promise<TechPackDetails> {
   if (file.size > 15 * 1024 * 1024) {
     throw new Error("Tech pack PDFs must be 15 MB or smaller.");
   }
-  const document = await getDocument({ data: await file.arrayBuffer() }).promise;
+  const loadingTask = getDocument({ data: await file.arrayBuffer() });
   try {
+    const document = await loadingTask.promise;
     if (document.numPages > 50) {
       throw new Error("Tech pack PDFs must contain 50 pages or fewer.");
     }
@@ -125,6 +126,6 @@ export async function extractTechPackPdf(file: File): Promise<TechPackDetails> {
     }
     return details;
   } finally {
-    await document.destroy();
+    await loadingTask.destroy();
   }
 }
