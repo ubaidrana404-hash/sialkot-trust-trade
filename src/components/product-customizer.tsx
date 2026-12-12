@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { ArrowRight, Download, FileUp, Link2, Printer, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
@@ -22,6 +22,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+
+const Garment3DPreview = lazy(() =>
+  import("@/components/garment-3d-preview").then((module) => ({
+    default: module.Garment3DPreview,
+  })),
+);
 
 type MaterialOption = {
   label: string;
@@ -1014,6 +1020,7 @@ export function ProductCustomizer({
   const [shareSheet, setShareSheet] = useState<MakerSheetSpec | null>(null);
   const [shareLink, setShareLink] = useState("");
   const [shareDialogOpen, setShareDialogOpen] = useState(false);
+  const [productPreviewOpen, setProductPreviewOpen] = useState(false);
   const [readOnlyPreview, setReadOnlyPreview] = useState<MakerSheetSpec | null>(null);
   const [invalidPreview, setInvalidPreview] = useState(false);
   const [techPack, setTechPack] = useState<TechPackDetails | null>(null);
@@ -1807,6 +1814,16 @@ export function ProductCustomizer({
             <p className="text-[11px] text-muted-foreground">After approval · Sialkot export</p>
           </div>
         </div>
+        <Button
+          type="button"
+          className="h-12 w-full bg-[#FF6A00] text-base font-bold text-white shadow-md shadow-orange-500/20 hover:bg-orange-500"
+          onClick={() => {
+            setSheet(buildSheet());
+            setProductPreviewOpen(true);
+          }}
+        >
+          Save & View 3D Product
+        </Button>
         <div className="flex flex-wrap gap-2">
           <Button
             disabled={isExtractingPdf}
@@ -1828,6 +1845,27 @@ export function ProductCustomizer({
         </div>
       </div>
       {sheet && <MakerSheetCard sheet={sheet} />}
+      <Dialog open={productPreviewOpen} onOpenChange={setProductPreviewOpen}>
+        <DialogContent className="fixed inset-0 left-0 top-0 h-[100dvh] w-full max-w-none translate-x-0 translate-y-0 gap-0 overflow-hidden rounded-none border-0 bg-[#0B1120] p-0 text-white sm:rounded-none">
+          <DialogHeader className="sr-only">
+            <DialogTitle>Save and view 3D product</DialogTitle>
+            <DialogDescription>
+              Inspect the saved garment design in an interactive 360-degree 3D preview.
+            </DialogDescription>
+          </DialogHeader>
+          {sheet && (
+            <Suspense
+              fallback={
+                <div className="grid h-full place-items-center text-sm text-slate-300">
+                  Preparing your 3D garment…
+                </div>
+              }
+            >
+              <Garment3DPreview sheet={sheet} />
+            </Suspense>
+          )}
+        </DialogContent>
+      </Dialog>
       <Dialog open={shareDialogOpen} onOpenChange={setShareDialogOpen}>
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-5xl">
           <DialogHeader>

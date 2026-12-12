@@ -75,21 +75,23 @@ const HEIGHT = 620;
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 const bodyPath = (surface: Surface, vNeck: boolean) => {
   const neckline =
-    surface === "Back" ? "Q280 151 330 143" : vNeck ? "L280 181 L330 143" : "Q280 187 330 143";
-  return `M230 143 ${neckline} L355 155 Q378 163 397 183 L439 237 L402 260 L370 224 L369 452 Q368 476 344 480 L216 480 Q192 476 191 452 L190 224 L158 260 L121 237 L163 183 Q182 163 205 155 Z`;
+    surface === "Back" ? "Q280 151 330 143" : vNeck ? "L280 181 L330 143" : "Q280 158 330 143";
+  return `M230 143 ${neckline} L365 158 Q380 164 390 183 L363 205 L358 452 Q357 478 334 482 L226 482 Q203 478 202 452 L197 205 L170 183 Q180 164 195 158 Z`;
 };
-const sleevePanel =
-  "M230 146 Q211 152 194 161 L165 183 L124 235 L158 254 L195 221 Q207 181 230 146 Z";
-const rightSleevePanel =
-  "M330 146 Q349 152 366 161 L395 183 L436 235 L402 254 L365 221 Q353 181 330 146 Z";
-const sleevePattern =
-  "M82 300 L130 142 Q155 76 280 60 Q405 76 430 142 L478 300 L420 316 L382 228 L365 465 Q363 495 332 505 L228 505 Q197 495 195 465 L178 228 L140 316 Z";
-const shortSleevePattern =
-  "M82 300 L130 142 Q155 76 280 60 Q405 76 430 142 L478 300 L420 316 L382 228 L358 335 Q280 354 202 335 L178 228 L140 316 Z";
+const sleevePanel = (longSleeve: boolean) =>
+  longSleeve
+    ? "M205 158 Q188 161 177 176 L125 234 Q121 239 126 245 L151 266 L180 237 L204 211 L153 419 Q151 429 160 434 L184 440 Q196 441 199 429 L221 211 L238 168 Z"
+    : "M205 158 Q188 161 177 176 L125 234 Q121 239 126 245 L151 266 L180 237 L204 211 L229 168 Z";
+const standaloneSleevePath = (longSleeve: boolean) =>
+  longSleeve
+    ? "M233 128 Q280 84 327 128 L349 170 L321 202 L305 416 Q303 429 292 433 L268 433 Q257 429 255 416 L239 202 L211 170 Z"
+    : "M233 128 Q280 84 327 128 L369 255 L333 280 L302 218 L295 310 Q280 318 265 310 L258 218 L227 280 L191 255 Z";
 const sideBodyPath =
-  "M234 150 Q255 135 279 143 L310 153 Q332 161 346 183 L397 235 L375 263 L333 228 L332 454 Q331 480 307 484 L254 484 Q231 480 230 454 L233 273 Q211 259 197 238 L215 185 Q221 165 234 150 Z";
-const sideSleevePath =
-  "M244 151 Q224 147 210 166 L183 206 Q176 218 185 231 L210 252 L238 228 L262 168 Z";
+  "M234 150 Q255 135 279 143 L310 153 Q332 161 346 183 L365 212 L344 235 L333 228 L332 454 Q331 480 307 484 L254 484 Q231 480 230 454 L233 273 Q211 259 197 238 L215 185 Q221 165 234 150 Z";
+const sideSleevePath = (longSleeve: boolean) =>
+  longSleeve
+    ? "M244 151 Q224 147 210 166 L183 206 Q176 218 185 231 L210 252 L238 228 L220 400 Q218 414 230 421 L249 425 Q260 424 262 411 L262 168 Z"
+    : "M244 151 Q224 147 210 166 L183 206 Q176 218 185 231 L210 252 L238 228 L262 168 Z";
 const frontCollar =
   "M230 140 Q247 158 280 158 Q313 158 330 140 L323 150 Q306 168 280 168 Q254 168 237 150 Z";
 const backCollar =
@@ -113,7 +115,9 @@ export function GarmentStudio3D(props: StudioProps) {
     surface === "Back" ? "Back" : "Front",
     props.garment.id === "football",
   );
-  const selectedSleevePattern = longSleeves ? sleevePattern : shortSleevePattern;
+  const selectedSleevePattern = standaloneSleevePath(longSleeves);
+  const leftSleevePath = sleevePanel(longSleeves);
+  const sideSleeve = sideSleevePath(longSleeves);
   const logoPoint = {
     x: WIDTH / 2 + props.logoPositionX * 130,
     y: 300 - props.logoPositionY * 190,
@@ -240,7 +244,7 @@ export function GarmentStudio3D(props: StudioProps) {
   const sleeveStroke = (zone: StudioZone) =>
     props.activeZone === zone || props.activeZone === "Sleeves" ? "#FF6A00" : "none";
   const panelOutline = props.activeZone === "Panels" ? "#FF6A00" : "#526176";
-  const sleeveHemY = longSleeves ? 435 : 250;
+  const sleeveHemY = longSleeves ? 425 : 250;
   const logo = (visibleSurface: Surface) =>
     props.addLogo && props.logoSurface === visibleSurface ? (
       <g
@@ -301,16 +305,16 @@ export function GarmentStudio3D(props: StudioProps) {
               <path d={selectedSleevePattern} />
             </clipPath>
             <clipPath id={`${instanceId}-left-sleeve-clip`}>
-              <path d={sleevePanel} />
+              <path d={leftSleevePath} />
             </clipPath>
             <clipPath id={`${instanceId}-right-sleeve-clip`}>
-              <path d={rightSleevePanel} />
+              <path d={leftSleevePath} transform={`translate(${WIDTH} 0) scale(-1 1)`} />
             </clipPath>
             <clipPath id={`${instanceId}-side-body-clip`}>
               <path d={sideBodyPath} />
             </clipPath>
             <clipPath id={`${instanceId}-side-sleeve-clip`}>
-              <path d={sideSleevePath} />
+              <path d={sideSleeve} />
             </clipPath>
             <linearGradient id={`${instanceId}-drape`} x1="0" x2="1" y1="0" y2="0">
               <stop offset="0" stopColor="#0B1120" stopOpacity=".12" />
@@ -337,7 +341,7 @@ export function GarmentStudio3D(props: StudioProps) {
               <g clipPath={`url(#${instanceId}-sleeve-clip)`}>
                 {props.addStripes && props.stripeStyle === "Shoulder Piping" && (
                   <path
-                    d="M138 148 Q186 96 280 82 Q374 96 422 148"
+                    d={longSleeves ? "M247 150 Q280 124 313 150" : "M220 137 Q280 111 340 137"}
                     fill="none"
                     stroke={props.stripeColor}
                     strokeWidth={props.stripeWidth}
@@ -345,7 +349,11 @@ export function GarmentStudio3D(props: StudioProps) {
                 )}
                 {props.addStripes && props.stripeStyle === "Center Racing Stripe" && (
                   <path
-                    d="M268 156 L268 455 M292 156 L292 455"
+                    d={
+                      longSleeves
+                        ? "M272 150 L272 412 M288 150 L288 412"
+                        : "M272 145 L272 290 M288 145 L288 290"
+                    }
                     fill="none"
                     stroke={props.stripeColor}
                     strokeWidth={props.stripeWidth}
@@ -353,25 +361,38 @@ export function GarmentStudio3D(props: StudioProps) {
                 )}
                 {props.addStripes && props.stripeStyle === "Chest Band" && (
                   <path
-                    d="M105 264 Q280 280 455 264 M105 318 Q280 334 455 318"
+                    d={
+                      longSleeves
+                        ? "M255 230 L305 230 M255 248 L305 248"
+                        : "M205 235 Q280 251 355 235"
+                    }
                     fill="none"
                     stroke={props.stripeColor}
                     strokeWidth={props.stripeWidth}
                   />
                 )}
                 {longSleeves && (
-                  <path
-                    d="M195 454 Q280 462 365 454 L365 499 L195 499 Z"
-                    fill={props.cuffColor}
-                    opacity=".92"
-                  />
+                  <>
+                    <path
+                      d="M255 413 Q280 421 305 413 L302 440 Q280 446 258 440 Z"
+                      fill={props.cuffColor}
+                      stroke="#475569"
+                      strokeWidth="1.2"
+                    />
+                    <path
+                      d="M260 419 Q280 426 300 419 M260 425 Q280 432 300 425 M260 431 Q280 438 300 431"
+                      fill="none"
+                      stroke="#64748B"
+                      strokeWidth="1"
+                    />
+                  </>
                 )}
                 {props.addStripes && props.stripeStyle === "Double Cuff Stripes" && (
                   <path
                     d={
                       longSleeves
-                        ? "M202 445 Q280 453 358 445 M202 453 Q280 461 358 453"
-                        : "M202 306 Q280 324 358 306 M202 314 Q280 332 358 314"
+                        ? "M261 406 Q280 412 299 406 M261 411 Q280 417 299 411"
+                        : "M199 249 Q280 269 361 249 M201 255 Q280 275 359 255"
                     }
                     fill="none"
                     stroke={props.stripeColor}
@@ -380,7 +401,7 @@ export function GarmentStudio3D(props: StudioProps) {
                 )}
               </g>
               <path
-                d="M130 142 Q155 76 280 60 Q405 76 430 142 M178 228 Q203 202 225 170 M382 228 Q357 202 335 170"
+                d="M233 128 Q280 84 327 128 M258 202 L255 411 M302 202 L305 411"
                 fill="none"
                 stroke="#64748B"
                 strokeWidth="1.4"
@@ -389,8 +410,8 @@ export function GarmentStudio3D(props: StudioProps) {
               <path
                 d={
                   longSleeves
-                    ? "M195 469 Q280 477 365 469 M195 477 Q280 485 365 477"
-                    : "M202 335 Q280 354 358 335 M202 343 Q280 362 358 343"
+                    ? "M258 440 Q280 446 302 440 M260 434 Q280 440 300 434"
+                    : "M194 252 Q280 272 366 252 M200 258 Q280 278 360 258"
                 }
                 fill="none"
                 stroke="#334155"
@@ -412,7 +433,7 @@ export function GarmentStudio3D(props: StudioProps) {
               />
               {props.sleeveStyle !== "Sleeveless" && (
                 <path
-                  d={sideSleevePath}
+                  d={sideSleeve}
                   fill={props.sleeveColor}
                   stroke={sleeveStroke(selectedView)}
                   strokeWidth="2"
@@ -433,6 +454,14 @@ export function GarmentStudio3D(props: StudioProps) {
                     <path d="M184 227 L211 244 M181 234 L208 251" />
                   )}
                 </g>
+              )}
+              {longSleeves && props.sleeveStyle !== "Sleeveless" && (
+                <path
+                  d="M218 397 Q234 404 251 397 L249 425 Q233 431 220 424 Z"
+                  fill={props.cuffColor}
+                  stroke="#475569"
+                  strokeWidth="1.2"
+                />
               )}
               <g clipPath={`url(#${instanceId}-side-body-clip)`}>
                 <path
@@ -483,12 +512,21 @@ export function GarmentStudio3D(props: StudioProps) {
                 stroke={props.trim}
                 strokeWidth="2"
               />
-              <path
-                d="M245 462 Q280 469 315 462 M246 469 Q280 476 314 469"
-                fill="none"
-                stroke="#475569"
-                strokeWidth="1.5"
-              />
+              {props.garment.id === "hoodie" ? (
+                <path
+                  d="M241 458 Q280 465 319 458 L318 481 Q280 488 242 481 Z M245 465 Q280 472 315 465 M245 472 Q280 479 315 472"
+                  fill={props.cuffColor}
+                  stroke="#475569"
+                  strokeWidth="1"
+                />
+              ) : (
+                <path
+                  d="M245 477 Q280 484 315 477"
+                  fill="none"
+                  stroke="#475569"
+                  strokeWidth="1.5"
+                />
+              )}
             </g>
           ) : (
             <g>
@@ -502,14 +540,14 @@ export function GarmentStudio3D(props: StudioProps) {
               {props.sleeveStyle !== "Sleeveless" && (
                 <>
                   <path
-                    d={sleevePanel}
+                    d={leftSleevePath}
                     fill={props.sleeveColor}
                     stroke={sleeveStroke("Left Sleeve")}
                     strokeWidth={sleeveStroke("Left Sleeve") === "none" ? 0 : 2}
                     strokeLinejoin="round"
                   />
                   <path
-                    d={sleevePanel}
+                    d={leftSleevePath}
                     transform={`translate(${WIDTH} 0) scale(-1 1)`}
                     fill={props.sleeveColor}
                     stroke={sleeveStroke("Right Sleeve")}
@@ -517,32 +555,40 @@ export function GarmentStudio3D(props: StudioProps) {
                     strokeLinejoin="round"
                   />
                   <path
-                    d="M194 163 Q213 181 195 221 M366 163 Q347 181 365 221"
+                    d={
+                      longSleeves
+                        ? "M196 164 Q214 181 203 211 M364 164 Q346 181 357 211"
+                        : "M196 164 Q214 181 204 208 M364 164 Q346 181 356 208"
+                    }
                     fill="none"
                     stroke="#64748B"
                     strokeWidth="1.1"
                     strokeDasharray="3 4"
                   />
                   <path
-                    d={`M124 ${sleeveHemY} Q141 ${sleeveHemY + 8} 158 ${sleeveHemY}`}
+                    d={
+                      longSleeves
+                        ? `M153 ${sleeveHemY} Q169 ${sleeveHemY + 8} 190 ${sleeveHemY + 3}`
+                        : "M125 234 L151 266"
+                    }
                     fill="none"
                     stroke="#475569"
                     strokeWidth="1.4"
                   />
                   <path
-                    d={`M436 ${sleeveHemY} Q419 ${sleeveHemY + 8} 402 ${sleeveHemY}`}
+                    d={
+                      longSleeves
+                        ? `M407 ${sleeveHemY} Q391 ${sleeveHemY + 8} 370 ${sleeveHemY + 3}`
+                        : "M435 234 L409 266"
+                    }
                     fill="none"
                     stroke="#475569"
                     strokeWidth="1.4"
                   />
                   {longSleeves && (
                     <g fill={props.cuffColor} stroke="#475569" strokeWidth="1">
-                      <path
-                        d={`M122 ${sleeveHemY - 7} L156 ${sleeveHemY - 7} L158 ${sleeveHemY + 11} L126 ${sleeveHemY + 12} Z`}
-                      />
-                      <path
-                        d={`M438 ${sleeveHemY - 7} L404 ${sleeveHemY - 7} L402 ${sleeveHemY + 11} L434 ${sleeveHemY + 12} Z`}
-                      />
+                      <path d="M151 416 Q170 421 193 416 L190 441 Q170 446 153 440 Z" />
+                      <path d="M409 416 Q390 421 367 416 L370 441 Q390 446 407 440 Z" />
                     </g>
                   )}
                 </>
@@ -614,7 +660,11 @@ export function GarmentStudio3D(props: StudioProps) {
                         )}
                         {props.stripeStyle === "Double Cuff Stripes" && (
                           <path
-                            d={`M116 ${sleeveHemY - 13} L146 ${sleeveHemY - 13} M116 ${sleeveHemY - 4} L146 ${sleeveHemY - 4}`}
+                            d={
+                              longSleeves
+                                ? "M157 411 L190 416 M155 418 L188 423"
+                                : "M127 238 L148 261 M132 234 L153 257"
+                            }
                           />
                         )}
                       </g>
@@ -630,7 +680,11 @@ export function GarmentStudio3D(props: StudioProps) {
                         )}
                         {props.stripeStyle === "Double Cuff Stripes" && (
                           <path
-                            d={`M414 ${sleeveHemY - 13} L444 ${sleeveHemY - 13} M414 ${sleeveHemY - 4} L444 ${sleeveHemY - 4}`}
+                            d={
+                              longSleeves
+                                ? "M403 411 L370 416 M405 418 L372 423"
+                                : "M433 238 L412 261 M428 234 L407 257"
+                            }
                           />
                         )}
                       </g>
@@ -641,13 +695,19 @@ export function GarmentStudio3D(props: StudioProps) {
               {props.garment.id === "hoodie" && surface === "Front" && (
                 <>
                   <path
-                    d="M230 151 Q228 112 280 102 Q332 112 330 151 L310 174 Q280 166 250 174 Z"
+                    d="M230 151 Q220 108 280 96 Q340 108 330 151 L310 174 Q280 166 250 174 Z"
                     fill={props.trim}
                     stroke="#334155"
                     strokeWidth="2"
                   />
                   <path
-                    d="M280 117 L280 165 M235 366 Q280 351 325 366 L337 414 Q280 426 223 414 Z"
+                    d="M267 124 Q264 143 257 160 M293 124 Q296 143 303 160"
+                    fill="none"
+                    stroke={props.trim}
+                    strokeWidth="2"
+                  />
+                  <path
+                    d="M235 366 Q280 351 325 366 L337 414 Q280 426 223 414 Z"
                     fill={props.primary}
                     stroke="#526176"
                     strokeWidth="1.5"
@@ -661,41 +721,74 @@ export function GarmentStudio3D(props: StudioProps) {
                   />
                 </>
               )}
+              {props.garment.id === "hoodie" && surface === "Back" && (
+                <>
+                  <path
+                    d="M230 151 Q222 108 280 96 Q338 108 330 151 L310 177 Q280 166 250 177 Z"
+                    fill={props.trim}
+                    stroke="#334155"
+                    strokeWidth="2"
+                  />
+                  <path
+                    d="M247 150 Q280 166 313 150"
+                    fill="none"
+                    stroke="#526176"
+                    strokeWidth="1.5"
+                  />
+                </>
+              )}
               {props.garment.id === "track" && surface === "Front" && (
                 <>
                   <path
-                    d="M262 150 L262 468 M298 150 L298 468"
+                    d="M251 132 L309 132 L307 166 Q280 177 253 166 Z"
+                    fill={props.trim}
+                    stroke="#334155"
+                    strokeWidth="1.5"
+                  />
+                  <path d="M280 159 L280 465" fill="none" stroke={props.trim} strokeWidth="2.5" />
+                  <path
+                    d="M274 165 L274 464"
+                    fill="none"
+                    stroke="#334155"
+                    strokeWidth="1"
+                    strokeDasharray="2 3"
+                  />
+                  <path
+                    d="M218 335 L254 342 M342 342 L378 335"
                     fill="none"
                     stroke={props.trim}
                     strokeWidth="3"
                   />
                   <path
-                    d="M280 174 L280 464"
+                    d="M218 341 L254 348 M342 348 L378 341"
                     fill="none"
                     stroke="#334155"
-                    strokeWidth="1.2"
-                    strokeDasharray="3 5"
+                    strokeWidth="1"
                   />
                 </>
               )}
-              <path
-                d={surface === "Front" ? frontCollar : backCollar}
-                fill={props.trim}
-                stroke="#526176"
-                strokeWidth="1.2"
-              />
-              <path
-                d={
-                  surface === "Front"
-                    ? "M236 145 Q249 163 280 163 Q311 163 324 145 M241 149 Q252 168 280 168 Q308 168 319 149"
-                    : "M236 145 Q250 154 280 154 Q310 154 324 145 M241 149 Q253 161 280 161 Q307 161 319 149"
-                }
-                fill="none"
-                stroke="#64748B"
-                strokeWidth="1"
-                strokeDasharray="2 2"
-                strokeLinecap="round"
-              />
+              {props.garment.id !== "hoodie" && props.garment.id !== "track" && (
+                <>
+                  <path
+                    d={surface === "Front" ? frontCollar : backCollar}
+                    fill={props.trim}
+                    stroke="#526176"
+                    strokeWidth="1.2"
+                  />
+                  <path
+                    d={
+                      surface === "Front"
+                        ? "M236 145 Q249 163 280 163 Q311 163 324 145 M241 149 Q252 168 280 168 Q308 168 319 149"
+                        : "M236 145 Q250 154 280 154 Q310 154 324 145 M241 149 Q253 161 280 161 Q307 161 319 149"
+                    }
+                    fill="none"
+                    stroke="#64748B"
+                    strokeWidth="1"
+                    strokeDasharray="2 2"
+                    strokeLinecap="round"
+                  />
+                </>
+              )}
               <path
                 d="M280 169 L280 456"
                 fill="none"
@@ -711,12 +804,21 @@ export function GarmentStudio3D(props: StudioProps) {
                   strokeLinejoin="round"
                 />
               )}
-              <path
-                d="M207 467 Q280 477 353 467 M209 472 Q280 482 351 472"
-                fill="none"
-                stroke="#475569"
-                strokeWidth="1"
-              />
+              {props.garment.id === "hoodie" ? (
+                <path
+                  d="M203 453 Q280 463 357 453 L355 482 Q280 492 205 482 Z M207 461 Q280 471 355 461 M206 469 Q280 479 354 469 M205 477 Q280 487 355 477"
+                  fill={props.cuffColor}
+                  stroke="#475569"
+                  strokeWidth="1"
+                />
+              ) : (
+                <path
+                  d="M204 478 Q280 487 356 478"
+                  fill="none"
+                  stroke="#475569"
+                  strokeWidth="1.5"
+                />
+              )}
               {surface === "Back" && props.addBackPrint && (
                 <g textAnchor="middle" fill="#fff" stroke="#334155" strokeWidth="1">
                   <text x="280" y="250" fontSize="18" fontWeight="700" strokeWidth="0">

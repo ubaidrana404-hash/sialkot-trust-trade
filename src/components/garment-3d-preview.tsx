@@ -1,0 +1,905 @@
+import { useEffect, useRef, useState, type PointerEvent } from "react";
+import * as THREE from "three";
+import { Button } from "@/components/ui/button";
+import { GARMENT_VIEWS, type GarmentView } from "@/lib/garment-views";
+import type { MakerSheetSpec } from "@/components/product-customizer";
+
+type LogoSpec = MakerSheetSpec["logoPlacements"][GarmentView];
+
+const viewRotation: Record<GarmentView, number> = {
+  Front: 0,
+  "Right Side": -Math.PI / 2,
+  Back: -Math.PI,
+  "Left Side": -Math.PI * 1.5,
+  "Left Sleeve": -Math.PI * 1.75,
+  "Right Sleeve": -Math.PI / 4,
+};
+
+function makeFabricTexture(
+  baseColor: string,
+  stripeColor: string,
+  addStripes: boolean,
+  stripeStyle: string,
+  stripeWidth: number,
+  surface: "front" | "back" | "sleeve",
+  logoDataUrl: string | null,
+  brand: string,
+  logo: LogoSpec | null,
+  backName: string,
+  backNumber: string,
+  addBackPrint: boolean,
+  addPanels = false,
+  panelColor = "#14213D",
+  panelStyle = "Side Mesh Panels",
+) {
+  const canvas = document.createElement("canvas");
+  canvas.width = 1024;
+  canvas.height = 1024;
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("Could not create the garment fabric texture canvas.");
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 8;
+
+  context.fillStyle = baseColor;
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  const shade = context.createLinearGradient(0, 0, canvas.width, 0);
+  shade.addColorStop(0, "rgba(4, 10, 22, .30)");
+  shade.addColorStop(0.18, "rgba(255,255,255,.10)");
+  shade.addColorStop(0.48, "rgba(255,255,255,.02)");
+  shade.addColorStop(0.78, "rgba(255,255,255,.11)");
+  shade.addColorStop(1, "rgba(4, 10, 22, .26)");
+  context.fillStyle = shade;
+  context.fillRect(0, 0, canvas.width, canvas.height);
+
+  context.save();
+  context.globalAlpha = 0.12;
+  context.strokeStyle = "#FFFFFF";
+  context.lineWidth = 1;
+  for (let offset = -1024; offset < 2048; offset += 7) {
+    context.beginPath();
+    context.moveTo(offset, 0);
+    context.lineTo(offset + 1024, 1024);
+    context.stroke();
+  }
+  context.restore();
+
+  if (addPanels && surface !== "sleeve") {
+    context.fillStyle = panelColor;
+    context.globalAlpha = 0.94;
+    context.beginPath();
+    if (panelStyle === "Shoulder Yoke") {
+      context.moveTo(100, 230);
+      context.quadraticCurveTo(270, 250, 512, 390);
+      context.quadraticCurveTo(754, 250, 924, 230);
+      context.lineTo(860, 400);
+      context.quadraticCurveTo(670, 370, 512, 480);
+      context.quadraticCurveTo(354, 370, 164, 400);
+    } else if (panelStyle === "Chest Color-Block") {
+      context.moveTo(160, 410);
+      context.quadraticCurveTo(512, 470, 864, 410);
+      context.lineTo(864, 575);
+      context.quadraticCurveTo(512, 635, 160, 575);
+    } else {
+      context.moveTo(160, 270);
+      context.lineTo(238, 260);
+      context.lineTo(224, 930);
+      context.lineTo(170, 920);
+      context.closePath();
+      context.fill();
+      context.beginPath();
+      context.moveTo(864, 270);
+      context.lineTo(786, 260);
+      context.lineTo(800, 930);
+      context.lineTo(854, 920);
+      context.closePath();
+    }
+    context.closePath();
+    context.fill();
+    context.globalAlpha = 1;
+  }
+
+  context.strokeStyle = "rgba(255,255,255,.30)";
+  context.lineWidth = 3;
+  context.beginPath();
+  context.moveTo(48, 72);
+  context.bezierCurveTo(170, 105, 220, 256, 232, 420);
+  context.bezierCurveTo(246, 640, 210, 840, 178, 956);
+  context.moveTo(976, 72);
+  context.bezierCurveTo(854, 105, 804, 256, 792, 420);
+  context.bezierCurveTo(778, 640, 814, 840, 846, 956);
+  context.stroke();
+
+  if (addStripes) {
+    context.strokeStyle = stripeColor;
+    context.lineWidth = Math.max(stripeWidth * 5, 10);
+    context.lineCap = "round";
+    if (stripeStyle === "Center Racing Stripe") {
+      context.beginPath();
+      context.moveTo(490, 170);
+      context.lineTo(490, 970);
+      context.moveTo(534, 170);
+      context.lineTo(534, 970);
+      context.stroke();
+    } else if (stripeStyle === "Chest Band") {
+      context.beginPath();
+      context.moveTo(160, 420);
+      context.quadraticCurveTo(512, 470, 864, 420);
+      context.stroke();
+    } else if (stripeStyle === "Shoulder Piping") {
+      context.beginPath();
+      context.moveTo(120, 236);
+      context.quadraticCurveTo(512, 360, 904, 236);
+      context.stroke();
+    } else {
+      context.beginPath();
+      context.moveTo(180, 875);
+      context.lineTo(844, 875);
+      context.moveTo(180, 906);
+      context.lineTo(844, 906);
+      context.stroke();
+    }
+  }
+
+  if (surface === "back" && addBackPrint) {
+    context.textAlign = "center";
+    context.fillStyle = "#FFFFFF";
+    context.strokeStyle = "rgba(11,17,32,.7)";
+    context.lineWidth = 9;
+    context.font = "700 50px Arial, sans-serif";
+    const name = backName.slice(0, 16).toUpperCase();
+    context.strokeText(name, 512, 330);
+    context.fillText(name, 512, 330);
+    context.font = "900 250px Arial, sans-serif";
+    const number = backNumber.slice(0, 3);
+    context.strokeText(number, 512, 680);
+    context.fillText(number, 512, 680);
+  }
+
+  if (logo) {
+    const x = 512 + logo.x * 285;
+    const y = 520 - logo.y * 330;
+    const size = THREE.MathUtils.clamp(logo.size * 4, 56, 240);
+    context.save();
+    context.translate(x, y);
+    context.rotate((logo.rotation * Math.PI) / 180);
+    if (logoDataUrl) {
+      const image = new Image();
+      image.onload = () => {
+        context.drawImage(image, -size / 2, -size / 2, size, size);
+        texture.needsUpdate = true;
+      };
+      image.onerror = () =>
+        console.error("Could not load the saved logo artwork for the 3D preview.");
+      image.src = logoDataUrl;
+    } else {
+      context.fillStyle = "#FFFFFF";
+      context.font = "800 42px Arial, sans-serif";
+      context.textAlign = "center";
+      context.textBaseline = "middle";
+      context.fillText(brand.slice(0, 16).toUpperCase(), 0, 0);
+    }
+    context.restore();
+  }
+
+  return texture;
+}
+
+function roundedShape(width: number, height: number, radius: number) {
+  const shape = new THREE.Shape();
+  const left = -width / 2;
+  const right = width / 2;
+  const bottom = -height / 2;
+  const top = height / 2;
+  shape.moveTo(left + radius, bottom);
+  shape.lineTo(right - radius, bottom);
+  shape.quadraticCurveTo(right, bottom, right, bottom + radius);
+  shape.lineTo(right, top - radius);
+  shape.quadraticCurveTo(right, top, right - radius, top);
+  shape.lineTo(left + radius, top);
+  shape.quadraticCurveTo(left, top, left, top - radius);
+  shape.lineTo(left, bottom + radius);
+  shape.quadraticCurveTo(left, bottom, left + radius, bottom);
+  return shape;
+}
+
+function torsoShape() {
+  const shape = new THREE.Shape();
+  shape.moveTo(-0.49, 1.02);
+  shape.quadraticCurveTo(-0.24, 0.96, -0.2, 0.78);
+  shape.quadraticCurveTo(0, 0.61, 0.2, 0.78);
+  shape.quadraticCurveTo(0.24, 0.96, 0.49, 1.02);
+  shape.quadraticCurveTo(0.69, 0.96, 0.77, 0.76);
+  shape.lineTo(0.63, 0.57);
+  shape.lineTo(0.61, -0.91);
+  shape.quadraticCurveTo(0.6, -1.08, 0.43, -1.09);
+  shape.lineTo(-0.43, -1.09);
+  shape.quadraticCurveTo(-0.6, -1.08, -0.61, -0.91);
+  shape.lineTo(-0.63, 0.57);
+  shape.lineTo(-0.77, 0.76);
+  shape.quadraticCurveTo(-0.69, 0.96, -0.49, 1.02);
+  shape.closePath();
+  return shape;
+}
+
+function sleeveShape(longSleeve: boolean) {
+  const shape = new THREE.Shape();
+  shape.moveTo(0.06, 0.84);
+  shape.quadraticCurveTo(-0.18, 0.88, -0.3, 0.64);
+  shape.lineTo(-0.54, 0.18);
+  shape.quadraticCurveTo(-0.58, 0.1, -0.51, 0.03);
+  shape.lineTo(-0.34, -0.1);
+  shape.lineTo(-0.22, 0.03);
+  if (longSleeve) {
+    shape.lineTo(-0.2, -0.92);
+    shape.quadraticCurveTo(-0.19, -1, -0.1, -1.02);
+    shape.lineTo(0.12, -1);
+    shape.quadraticCurveTo(0.2, -0.98, 0.2, -0.89);
+    shape.lineTo(0.05, 0.13);
+  } else {
+    shape.lineTo(-0.2, -0.36);
+    shape.quadraticCurveTo(0, -0.44, 0.2, -0.36);
+    shape.lineTo(0.05, 0.13);
+  }
+  shape.lineTo(0.32, 0.54);
+  shape.quadraticCurveTo(0.23, 0.82, 0.06, 0.84);
+  shape.closePath();
+  return shape;
+}
+
+function remapUvs(geometry: THREE.BufferGeometry) {
+  geometry.computeBoundingBox();
+  const bounds = geometry.boundingBox;
+  const position = geometry.getAttribute("position");
+  const uv = new Float32Array(position.count * 2);
+  for (let index = 0; index < position.count; index += 1) {
+    const x = position.getX(index);
+    const y = position.getY(index);
+    uv[index * 2] = THREE.MathUtils.clamp(
+      (x - (bounds?.min.x ?? -1)) / ((bounds?.max.x ?? 1) - (bounds?.min.x ?? -1)),
+      0,
+      1,
+    );
+    uv[index * 2 + 1] = THREE.MathUtils.clamp(
+      (y - (bounds?.min.y ?? -1)) / ((bounds?.max.y ?? 1) - (bounds?.min.y ?? -1)),
+      0,
+      1,
+    );
+  }
+  geometry.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+}
+
+function fabricMaterial(color: string, map?: THREE.Texture) {
+  return new THREE.MeshStandardMaterial({
+    color: map ? "#ffffff" : color,
+    map,
+    roughness: 0.88,
+    metalness: 0,
+    side: THREE.DoubleSide,
+  });
+}
+
+function addExtrudedPiece(
+  parent: THREE.Group,
+  shape: THREE.Shape,
+  material: THREE.Material,
+  z: number,
+  depth = 0.12,
+) {
+  const geometry = new THREE.ExtrudeGeometry(shape, {
+    depth,
+    bevelEnabled: true,
+    bevelSegments: 5,
+    steps: 1,
+    bevelSize: 0.035,
+    bevelThickness: 0.035,
+    curveSegments: 18,
+  });
+  geometry.translate(0, 0, z);
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  parent.add(mesh);
+  return mesh;
+}
+
+function addFabricFace(
+  parent: THREE.Group,
+  shape: THREE.Shape,
+  texture: THREE.Texture,
+  z: number,
+  back = false,
+) {
+  const geometry = new THREE.ShapeGeometry(shape, 32);
+  remapUvs(geometry);
+  if (back) {
+    geometry.rotateY(Math.PI);
+  }
+  const face = new THREE.Mesh(geometry, fabricMaterial("#ffffff", texture));
+  face.position.z = z;
+  face.castShadow = true;
+  parent.add(face);
+  return face;
+}
+
+function addSeam(parent: THREE.Group, points: THREE.Vector3[], color = "#d4d7dc", opacity = 0.55) {
+  const line = new THREE.Line(
+    new THREE.BufferGeometry().setFromPoints(points),
+    new THREE.LineBasicMaterial({ color, transparent: true, opacity }),
+  );
+  parent.add(line);
+}
+
+function addDecal(
+  parent: THREE.Group,
+  spec: LogoSpec,
+  imageUrl: string | null,
+  brand: string,
+  x: number,
+  y: number,
+  z: number,
+  yaw = 0,
+) {
+  const canvas = document.createElement("canvas");
+  canvas.width = 384;
+  canvas.height = 384;
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("Could not create a logo decal canvas.");
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  const drawBrand = () => {
+    context.fillStyle = "#FFFFFF";
+    context.font = "800 48px Arial, sans-serif";
+    context.textAlign = "center";
+    context.textBaseline = "middle";
+    context.fillText(brand.slice(0, 16).toUpperCase(), 192, 192);
+    texture.needsUpdate = true;
+  };
+  if (imageUrl) {
+    const image = new Image();
+    image.onload = () => {
+      context.drawImage(image, 0, 0, 384, 384);
+      texture.needsUpdate = true;
+    };
+    image.onerror = () =>
+      console.error("Could not load the saved logo artwork for the 3D preview.");
+    image.src = imageUrl;
+  } else {
+    drawBrand();
+  }
+  const size = THREE.MathUtils.clamp(spec.size / 100, 0.18, 0.48);
+  const material = new THREE.MeshBasicMaterial({
+    map: texture,
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+  const decal = new THREE.Mesh(new THREE.PlaneGeometry(size, size), material);
+  decal.position.set(x, y, z);
+  decal.rotation.set(0, yaw, (spec.rotation * Math.PI) / 180);
+  decal.renderOrder = 5;
+  parent.add(decal);
+}
+
+function buildGarmentModel(spec: MakerSheetSpec, scene: THREE.Scene) {
+  const group = new THREE.Group();
+  const longSleeves =
+    spec.garmentId === "hoodie" || spec.garmentId === "track" || spec.sleeveStyle === "Long Sleeve";
+  const sleeveColor = spec.customizeSleeves ? spec.sleeveColor.hex : spec.primary.hex;
+  const baseTexture = makeFabricTexture(
+    spec.primary.hex,
+    spec.stripeColor.hex,
+    spec.addStripes,
+    spec.stripeStyle,
+    spec.stripeWidth,
+    "front",
+    spec.addLogo ? spec.logoDataUrl : null,
+    spec.brand,
+    spec.addLogo ? spec.logoPlacements.Front : null,
+    spec.backName,
+    spec.backNumber,
+    false,
+    spec.addPanels,
+    spec.panelColor.hex,
+    spec.panelStyle,
+  );
+  const backTexture = makeFabricTexture(
+    spec.primary.hex,
+    spec.stripeColor.hex,
+    spec.addStripes,
+    spec.stripeStyle,
+    spec.stripeWidth,
+    "back",
+    spec.addLogo ? spec.logoDataUrl : null,
+    spec.brand,
+    spec.addLogo ? spec.logoPlacements.Back : null,
+    spec.backName,
+    spec.backNumber,
+    spec.addBackPrint,
+    spec.addPanels,
+    spec.panelColor.hex,
+    spec.panelStyle,
+  );
+  const leftSleeveTexture = makeFabricTexture(
+    sleeveColor,
+    spec.stripeColor.hex,
+    spec.addStripes,
+    spec.stripeStyle,
+    spec.stripeWidth,
+    "sleeve",
+    spec.addLogo ? spec.logoDataUrl : null,
+    spec.brand,
+    spec.addLogo ? spec.logoPlacements["Left Sleeve"] : null,
+    "",
+    "",
+    false,
+  );
+  const rightSleeveTexture = makeFabricTexture(
+    sleeveColor,
+    spec.stripeColor.hex,
+    spec.addStripes,
+    spec.stripeStyle,
+    spec.stripeWidth,
+    "sleeve",
+    spec.addLogo ? spec.logoDataUrl : null,
+    spec.brand,
+    spec.addLogo ? spec.logoPlacements["Right Sleeve"] : null,
+    "",
+    "",
+    false,
+  );
+  const cloth = fabricMaterial(spec.primary.hex);
+  const torso = torsoShape();
+  addExtrudedPiece(group, torso, cloth, -0.09, 0.18);
+  addFabricFace(group, torso, baseTexture, 0.14);
+  addFabricFace(group, torso, backTexture, -0.1, true);
+
+  const sleeve = sleeveShape(longSleeves);
+  const sleeveShapeGeometry = new THREE.ShapeGeometry(sleeve, 32);
+  remapUvs(sleeveShapeGeometry);
+  const sleeveFaceFront = new THREE.Mesh(
+    sleeveShapeGeometry,
+    fabricMaterial("#ffffff", leftSleeveTexture),
+  );
+  sleeveFaceFront.position.set(-0.59, 0.18, 0.16);
+  sleeveFaceFront.rotation.z = 0.03;
+  sleeveFaceFront.castShadow = true;
+  group.add(sleeveFaceFront);
+
+  const secondSleeveShape = sleeve.clone();
+  secondSleeveShape.scale(-1, 1);
+  const secondSleeveGeometry = new THREE.ShapeGeometry(secondSleeveShape, 32);
+  remapUvs(secondSleeveGeometry);
+  const sleeveFaceRight = new THREE.Mesh(
+    secondSleeveGeometry,
+    fabricMaterial("#ffffff", rightSleeveTexture),
+  );
+  sleeveFaceRight.position.set(0.59, 0.18, 0.15);
+  sleeveFaceRight.rotation.z = -0.03;
+  sleeveFaceRight.castShadow = true;
+  group.add(sleeveFaceRight);
+  const sleeveBody = fabricMaterial(sleeveColor);
+  addExtrudedPiece(group, sleeve, sleeveBody, 0.01, 0.1).position.x = -0.59;
+  const reflectedSleeve = sleeve.clone();
+  reflectedSleeve.scale(-1, 1);
+  addExtrudedPiece(group, reflectedSleeve, sleeveBody, 0.01, 0.1).position.x = 0.59;
+
+  const seamZ = 0.18;
+  addSeam(group, [
+    new THREE.Vector3(-0.49, 0.96, seamZ),
+    new THREE.Vector3(-0.63, 0.58, seamZ),
+    new THREE.Vector3(-0.61, -0.9, seamZ),
+  ]);
+  addSeam(group, [
+    new THREE.Vector3(0.49, 0.96, seamZ),
+    new THREE.Vector3(0.63, 0.58, seamZ),
+    new THREE.Vector3(0.61, -0.9, seamZ),
+  ]);
+  addSeam(group, [
+    new THREE.Vector3(-0.42, -1.04, seamZ),
+    new THREE.Vector3(0, -1.07, seamZ),
+    new THREE.Vector3(0.42, -1.04, seamZ),
+  ]);
+
+  if (longSleeves) {
+    for (const x of [-0.59, 0.59]) {
+      const cuff = new THREE.Mesh(
+        new THREE.BoxGeometry(0.25, 0.14, 0.22, 8, 3, 2),
+        fabricMaterial(spec.cuffColor.hex),
+      );
+      cuff.position.set(x, -0.79, 0.07);
+      cuff.rotation.z = x < 0 ? 0.025 : -0.025;
+      cuff.castShadow = true;
+      group.add(cuff);
+      for (let rib = 0; rib < 3; rib += 1) {
+        addSeam(
+          group,
+          [
+            new THREE.Vector3(x - 0.1, -0.83 + rib * 0.035, 0.19),
+            new THREE.Vector3(x + 0.1, -0.83 + rib * 0.035, 0.19),
+          ],
+          "#6b7280",
+          0.75,
+        );
+      }
+    }
+  }
+
+  if (spec.garmentId === "hoodie") {
+    const waistband = new THREE.Mesh(
+      new THREE.BoxGeometry(1.04, 0.19, 0.2, 24, 4, 4),
+      fabricMaterial(spec.cuffColor.hex),
+    );
+    waistband.position.set(0, -1.01, 0.04);
+    waistband.castShadow = true;
+    group.add(waistband);
+    for (let rib = 0; rib < 4; rib += 1) {
+      addSeam(
+        group,
+        [
+          new THREE.Vector3(-0.48, -1.08 + rib * 0.045, 0.15),
+          new THREE.Vector3(0.48, -1.08 + rib * 0.045, 0.15),
+        ],
+        "#777f8b",
+        0.55,
+      );
+    }
+    const hood = new THREE.Mesh(
+      new THREE.SphereGeometry(0.31, 32, 24, 0, Math.PI * 2, 0, Math.PI * 0.62),
+      fabricMaterial(spec.trim.hex),
+    );
+    hood.position.set(0, 0.84, 0.01);
+    hood.scale.set(1, 0.82, 0.52);
+    hood.castShadow = true;
+    group.add(hood);
+    addSeam(
+      group,
+      [
+        new THREE.Vector3(-0.1, 0.85, 0.19),
+        new THREE.Vector3(0, 0.72, 0.2),
+        new THREE.Vector3(0.1, 0.85, 0.19),
+      ],
+      "#8d929c",
+      0.8,
+    );
+    const pocket = new THREE.Mesh(
+      new THREE.ShapeGeometry(roundedShape(0.68, 0.36, 0.06), 12),
+      new THREE.MeshStandardMaterial({
+        color: spec.primary.hex,
+        roughness: 0.95,
+        side: THREE.DoubleSide,
+      }),
+    );
+    pocket.position.set(0, -0.48, 0.16);
+    pocket.castShadow = true;
+    group.add(pocket);
+    addSeam(group, [
+      new THREE.Vector3(-0.32, -0.32, 0.18),
+      new THREE.Vector3(-0.26, -0.63, 0.18),
+      new THREE.Vector3(0.26, -0.63, 0.18),
+      new THREE.Vector3(0.32, -0.32, 0.18),
+    ]);
+  } else if (spec.garmentId === "track") {
+    const collar = new THREE.Mesh(
+      new THREE.BoxGeometry(0.44, 0.19, 0.2, 12, 4, 4),
+      fabricMaterial(spec.trim.hex),
+    );
+    collar.position.set(0, 0.89, 0.04);
+    collar.castShadow = true;
+    group.add(collar);
+    addSeam(group, [new THREE.Vector3(0, 0.8, 0.2), new THREE.Vector3(0, -1, 0.2)], "#d8dce2", 0.9);
+    for (let tooth = 0; tooth < 22; tooth += 1) {
+      const y = 0.72 - tooth * 0.068;
+      addSeam(
+        group,
+        [new THREE.Vector3(-0.02, y, 0.205), new THREE.Vector3(0.02, y, 0.205)],
+        "#e8edf2",
+        0.9,
+      );
+    }
+    addSeam(group, [new THREE.Vector3(-0.34, -0.42, 0.18), new THREE.Vector3(-0.1, -0.38, 0.18)]);
+    addSeam(group, [new THREE.Vector3(0.1, -0.38, 0.18), new THREE.Vector3(0.34, -0.42, 0.18)]);
+  } else {
+    addSeam(
+      group,
+      [
+        new THREE.Vector3(-0.42, -1.04, 0.18),
+        new THREE.Vector3(0, -1.07, 0.18),
+        new THREE.Vector3(0.42, -1.04, 0.18),
+      ],
+      "#d7dbe0",
+      0.8,
+    );
+  }
+
+  if (spec.addLogo) {
+    const leftSleeveLogo = spec.logoPlacements["Left Sleeve"];
+    const rightSleeveLogo = spec.logoPlacements["Right Sleeve"];
+    addDecal(
+      group,
+      leftSleeveLogo,
+      spec.logoDataUrl,
+      spec.brand,
+      -0.72 + leftSleeveLogo.x * 0.12,
+      leftSleeveLogo.y * 1.25,
+      0.23,
+    );
+    addDecal(
+      group,
+      rightSleeveLogo,
+      spec.logoDataUrl,
+      spec.brand,
+      0.72 + rightSleeveLogo.x * 0.12,
+      rightSleeveLogo.y * 1.25,
+      0.23,
+      Math.PI,
+    );
+    const leftSide = spec.logoPlacements["Left Side"];
+    const rightSide = spec.logoPlacements["Right Side"];
+    addDecal(
+      group,
+      leftSide,
+      spec.logoDataUrl,
+      spec.brand,
+      -0.62 + leftSide.x * 0.25,
+      leftSide.y * 1.25,
+      0.02,
+      -Math.PI / 2,
+    );
+    addDecal(
+      group,
+      rightSide,
+      spec.logoDataUrl,
+      spec.brand,
+      0.62 + rightSide.x * 0.25,
+      rightSide.y * 1.25,
+      0.02,
+      Math.PI / 2,
+    );
+  }
+
+  scene.add(group);
+  return { group, textures: [baseTexture, backTexture, leftSleeveTexture, rightSleeveTexture] };
+}
+
+export function Garment3DPreview({ sheet }: { sheet: MakerSheetSpec }) {
+  const mountRef = useRef<HTMLDivElement>(null);
+  const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
+  const groupRef = useRef<THREE.Group | null>(null);
+  const animationRef = useRef<number | null>(null);
+  const pointersRef = useRef(new Map<number, { x: number; y: number }>());
+  const dragRef = useRef<{ x: number; rotation: number; pinch: number | null } | null>(null);
+  const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
+  const [selectedView, setSelectedView] = useState<GarmentView>(sheet.view);
+  const [renderError, setRenderError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const mount = mountRef.current;
+    if (!mount) return;
+    let renderer: THREE.WebGLRenderer;
+    try {
+      renderer = new THREE.WebGLRenderer({
+        antialias: true,
+        alpha: false,
+        powerPreference: "high-performance",
+      });
+    } catch (error) {
+      console.error("Could not initialize the 3D garment renderer", error);
+      setRenderError(
+        "3D preview could not start in this browser. Try a browser with WebGL enabled.",
+      );
+      return;
+    }
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(mount.clientWidth, mount.clientHeight);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.1;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    mount.appendChild(renderer.domElement);
+    renderer.domElement.className = "h-full w-full touch-none";
+    renderer.domElement.setAttribute("aria-label", `${sheet.product} interactive 3D preview`);
+    rendererRef.current = renderer;
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color("#0b1120");
+    const camera = new THREE.PerspectiveCamera(33, mount.clientWidth / mount.clientHeight, 0.1, 50);
+    camera.position.set(0, 0.05, 4.7);
+    cameraRef.current = camera;
+
+    scene.add(new THREE.HemisphereLight("#eff6ff", "#334155", 2.2));
+    const keyLight = new THREE.DirectionalLight("#fff4e8", 4.2);
+    keyLight.position.set(-3.2, 4, 4);
+    keyLight.castShadow = true;
+    keyLight.shadow.mapSize.set(1024, 1024);
+    scene.add(keyLight);
+    const fillLight = new THREE.DirectionalLight("#9ec5ff", 1.6);
+    fillLight.position.set(3, 1, -3);
+    scene.add(fillLight);
+    const rimLight = new THREE.PointLight("#ff9c52", 1.1, 10);
+    rimLight.position.set(2, 2.5, 2);
+    scene.add(rimLight);
+    const floor = new THREE.Mesh(
+      new THREE.CircleGeometry(2.4, 64),
+      new THREE.MeshStandardMaterial({ color: "#18243b", roughness: 0.92 }),
+    );
+    floor.rotation.x = -Math.PI / 2;
+    floor.position.y = -1.25;
+    floor.position.z = -0.2;
+    floor.receiveShadow = true;
+    scene.add(floor);
+    const model = buildGarmentModel(sheet, scene);
+    groupRef.current = model.group;
+    model.group.position.y = 0.06;
+
+    const resizeObserver = new ResizeObserver(() => {
+      if (!mount.clientWidth || !mount.clientHeight) return;
+      camera.aspect = mount.clientWidth / mount.clientHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(mount.clientWidth, mount.clientHeight);
+    });
+    resizeObserver.observe(mount);
+    let frame = 0;
+    const renderFrame = () => {
+      frame = requestAnimationFrame(renderFrame);
+      renderer.render(scene, camera);
+    };
+    renderFrame();
+
+    return () => {
+      cancelAnimationFrame(frame);
+      if (animationRef.current !== null) cancelAnimationFrame(animationRef.current);
+      resizeObserver.disconnect();
+      model.textures.forEach((texture) => texture.dispose());
+      scene.traverse((object) => {
+        if (object instanceof THREE.Mesh || object instanceof THREE.Line) {
+          object.geometry.dispose();
+          const materials = Array.isArray(object.material) ? object.material : [object.material];
+          materials.forEach((material) => {
+            if ("map" in material && material.map) material.map.dispose();
+            material.dispose();
+          });
+        }
+      });
+      renderer.dispose();
+      renderer.domElement.remove();
+      rendererRef.current = null;
+      groupRef.current = null;
+      cameraRef.current = null;
+    };
+  }, [sheet]);
+
+  const selectView = (view: GarmentView) => {
+    const group = groupRef.current;
+    if (!group) return;
+    if (animationRef.current !== null) cancelAnimationFrame(animationRef.current);
+    const start = group.rotation.y;
+    let target = viewRotation[view];
+    while (target - start > Math.PI) target -= Math.PI * 2;
+    while (target - start < -Math.PI) target += Math.PI * 2;
+    const startedAt = performance.now();
+    const animate = (now: number) => {
+      const progress = Math.min((now - startedAt) / 650, 1);
+      const eased = 1 - (1 - progress) ** 3;
+      group.rotation.y = start + (target - start) * eased;
+      if (progress < 1) {
+        animationRef.current = requestAnimationFrame(animate);
+      } else {
+        animationRef.current = null;
+      }
+    };
+    animationRef.current = requestAnimationFrame(animate);
+    setSelectedView(view);
+  };
+
+  const onPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
+    const group = groupRef.current;
+    const camera = cameraRef.current;
+    if (!group || !camera) return;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    pointersRef.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    const values = [...pointersRef.current.values()];
+    const pinch =
+      values.length > 1 ? Math.hypot(values[0].x - values[1].x, values[0].y - values[1].y) : null;
+    dragRef.current = { x: event.clientX, rotation: group.rotation.y, pinch };
+  };
+
+  const onPointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
+    const group = groupRef.current;
+    const camera = cameraRef.current;
+    if (!group || !camera || !pointersRef.current.has(event.pointerId)) return;
+    pointersRef.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    const drag = dragRef.current;
+    if (!drag) return;
+    const values = [...pointersRef.current.values()];
+    if (values.length > 1) {
+      const distance = Math.hypot(values[0].x - values[1].x, values[0].y - values[1].y);
+      if (drag.pinch !== null && distance > 0) {
+        camera.position.z = THREE.MathUtils.clamp(
+          camera.position.z + (drag.pinch - distance) * 0.008,
+          3.2,
+          6.5,
+        );
+      }
+      dragRef.current = { ...drag, pinch: distance };
+    } else {
+      if (animationRef.current !== null) cancelAnimationFrame(animationRef.current);
+      animationRef.current = null;
+      group.rotation.y = drag.rotation + (event.clientX - drag.x) * 0.012;
+      setSelectedView(
+        GARMENT_VIEWS.reduce((closest, view) => {
+          const angle = THREE.MathUtils.euclideanModulo(-group.rotation.y * (180 / Math.PI), 360);
+          const distanceToView = (candidate: GarmentView) => {
+            const targetAngle = -viewRotation[candidate] * (180 / Math.PI);
+            const delta = Math.abs(angle - targetAngle);
+            return Math.min(delta, 360 - delta);
+          };
+          return distanceToView(view) < distanceToView(closest) ? view : closest;
+        }, GARMENT_VIEWS[0]),
+      );
+    }
+  };
+
+  const onPointerUp = (event: React.PointerEvent<HTMLDivElement>) => {
+    pointersRef.current.delete(event.pointerId);
+    dragRef.current = null;
+  };
+
+  return (
+    <div className="flex h-full min-h-0 flex-col bg-[#0B1120] text-white">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 px-4 py-3 sm:px-6">
+        <div>
+          <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#FF8A3D]">
+            Realistic 3D Studio
+          </p>
+          <p className="mt-1 text-sm font-semibold">
+            {sheet.product} · {sheet.material}
+          </p>
+        </div>
+        <p className="hidden text-xs text-slate-400 sm:block">
+          Drag to orbit · pinch to zoom · 360° preview
+        </p>
+      </div>
+      <div className="relative min-h-0 flex-1">
+        <div
+          ref={mountRef}
+          className="absolute inset-0"
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={onPointerUp}
+          onPointerCancel={onPointerUp}
+        />
+        {renderError && (
+          <div className="absolute inset-0 grid place-items-center bg-[#0B1120] p-6 text-center text-sm text-amber-100">
+            {renderError}
+          </div>
+        )}
+        {!renderError && (
+          <div className="pointer-events-none absolute bottom-4 left-0 right-0 text-center text-xs text-slate-400">
+            {selectedView} view · {sheet.gsm} · {sheet.brand || "Unbranded sample"}
+          </div>
+        )}
+      </div>
+      <div className="grid grid-cols-2 gap-2 border-t border-white/10 p-3 sm:grid-cols-3 sm:px-6">
+        {GARMENT_VIEWS.map((view) => (
+          <Button
+            key={view}
+            type="button"
+            size="sm"
+            variant={selectedView === view ? "default" : "outline"}
+            className={
+              selectedView === view
+                ? "bg-[#FF6A00] text-white hover:bg-orange-500"
+                : "border-white/20 text-white hover:bg-white/10"
+            }
+            aria-pressed={selectedView === view}
+            onClick={() => selectView(view)}
+          >
+            {view}
+          </Button>
+        ))}
+      </div>
+    </div>
+  );
+}

@@ -4,11 +4,14 @@ import { describe, expect, it } from "vitest";
 import { GarmentStudio3D } from "@/components/garment-studio-3d";
 import { GARMENT_VIEWS, type GarmentView } from "@/lib/garment-views";
 
-function StudioHarness() {
+function StudioHarness({ garmentId = "football" }: { garmentId?: string }) {
   const [view, setView] = useState<GarmentView>("Front");
   return (
     <GarmentStudio3D
-      garment={{ id: "football", name: "Football Jersey" }}
+      garment={{
+        id: garmentId,
+        name: garmentId === "hoodie" ? "Pullover Hoodie" : "Football Jersey",
+      }}
       primary="#165DCE"
       trim="#F5F5F4"
       sleeveColor="#165DCE"
@@ -58,5 +61,31 @@ describe("Garment Studio views", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Left Sleeve" }));
     expect(await screen.findByText("Garment Studio · Left Sleeve")).toBeInTheDocument();
+  });
+
+  it("renders a standalone sleeve without any torso or detached cuff geometry", () => {
+    render(<StudioHarness garmentId="hoodie" />);
+    fireEvent.click(screen.getByRole("button", { name: "Right Sleeve" }));
+
+    const svg = screen.getByRole("img");
+    const paths = [...svg.querySelectorAll("path:not(defs path)")].map(
+      (path) => path.getAttribute("d") ?? "",
+    );
+    expect(paths.some((path) => path.includes("M233 128 Q280 84 327 128"))).toBe(true);
+    expect(paths.some((path) => path.startsWith("M230 143"))).toBe(false);
+    expect(paths.some((path) => path.startsWith("M195 454"))).toBe(false);
+  });
+
+  it("attaches hoodie wrist cuffs directly to the long sleeves", () => {
+    render(<StudioHarness garmentId="hoodie" />);
+
+    const svg = screen.getByRole("img");
+    const paths = [...svg.querySelectorAll("path:not(defs path)")].map(
+      (path) => path.getAttribute("d") ?? "",
+    );
+    expect(paths.some((path) => path.startsWith("M151 416 Q170 421 193 416"))).toBe(true);
+    expect(paths.some((path) => path.startsWith("M122 428") || path.startsWith("M438 428"))).toBe(
+      false,
+    );
   });
 });
