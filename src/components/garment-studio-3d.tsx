@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState, type PointerEvent } from "react";
+import { useRef, useState, type PointerEvent } from "react";
 import { Button } from "@/components/ui/button";
 
 type Surface = "Front" | "Back";
+type StudioView = Surface | "Left Side" | "Right Side";
 type StudioZone = "Body" | "Sleeves" | "Panels" | "Stripes" | "Collar" | "Logo" | "Back Print";
 type Placement = "Left Chest" | "Center Chest" | "Sleeve" | "Back" | "Left Sleeve" | "Right Sleeve";
 
@@ -38,736 +39,125 @@ type StudioProps = {
   onLogoPlace: (placement: Placement, x: number, y: number, surface: Surface) => void;
 };
 
-type Point3 = { x: number; y: number; z: number };
-type Point2 = { x: number; y: number; depth: number };
-type CameraGesture = { x: number; y: number; lastX: number; moved: boolean; draggingLogo: boolean };
-type Triangle = { points: [Point3, Point3, Point3]; color: string; depth: number };
+type Gesture = { x: number; y: number; moved: boolean; draggingLogo: boolean };
+type GarmentPoint = { x: number; y: number; surface: Surface };
 
 const WIDTH = 560;
 const HEIGHT = 620;
-const SCALE = 205;
-const BODY_ROWS: Array<[number, number]> = [
-  [0.82, 0.2],
-  [0.66, 0.47],
-  [0.28, 0.42],
-  [-0.5, 0.34],
-  [-0.94, 0.43],
-];
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
+const bodyPath =
+  "M211 145 Q226 133 244 139 Q280 155 316 139 Q334 133 349 145 L378 162 Q393 169 407 181 L391 218 L366 203 L361 452 Q360 474 339 477 L221 477 Q200 474 199 452 L194 203 L169 218 L153 181 Q167 169 182 162 Z";
+const sleevePath =
+  "M183 158 Q163 162 150 178 L116 216 Q108 225 114 237 L143 282 Q148 289 156 283 L201 249 L218 172 Z";
+const longSleevePath =
+  "M183 158 Q163 162 150 178 L116 216 Q108 225 114 237 L143 282 Q148 289 156 283 L149 425 Q147 435 157 438 L185 443 L201 249 L218 172 Z";
+const frontNeckline = "M238 142 Q241 174 280 177 Q319 174 322 142";
+const backNeckline = "M238 142 Q244 161 280 164 Q316 161 322 142";
 
-function project(point: Point3, angle: number): Point2 {
-  const c = Math.cos(angle);
-  const s = Math.sin(angle);
-  const x = c * point.x + s * point.z;
-  const depth = -s * point.x + c * point.z;
-  const perspective = 1.35 / (1.35 - depth * 0.16);
-  return {
-    x: WIDTH / 2 + x * SCALE * perspective,
-    y: HEIGHT / 2 - point.y * SCALE * perspective,
-    depth,
-  };
-}
-
-function shade(hex: string, factor: number) {
-  const raw = Number.parseInt(hex.slice(1), 16);
-  const channel = (shift: number) => clamp(Math.round(((raw >> shift) & 255) * factor), 0, 255);
-  return `rgb(${channel(16)}, ${channel(8)}, ${channel(0)})`;
-}
-
-function drawPolygon(
-  ctx: CanvasRenderingContext2D,
-  points: Point3[],
-  angle: number,
-  fill: string,
-  stroke = "#263244",
-  lineWidth = 1.5,
-) {
-  const projected = points.map((point) => project(point, angle));
-  ctx.beginPath();
-  projected.forEach((point, index) =>
-    index ? ctx.lineTo(point.x, point.y) : ctx.moveTo(point.x, point.y),
-  );
-  ctx.closePath();
-  ctx.fillStyle = fill;
-  ctx.fill();
-  ctx.strokeStyle = stroke;
-  ctx.lineWidth = lineWidth;
-  ctx.stroke();
-}
-
-function drawLine(
-  ctx: CanvasRenderingContext2D,
-  points: Point3[],
-  angle: number,
-  color: string,
-  width = 1,
-  dash: number[] = [],
-) {
-  const projected = points.map((point) => project(point, angle));
-  ctx.beginPath();
-  projected.forEach((point, index) =>
-    index ? ctx.lineTo(point.x, point.y) : ctx.moveTo(point.x, point.y),
-  );
-  ctx.strokeStyle = color;
-  ctx.lineWidth = width;
-  ctx.setLineDash(dash);
-  ctx.stroke();
-  ctx.setLineDash([]);
-}
-
-function surfacePoint(x: number, y: number, surface: Surface) {
-  return { x, y, z: surface === "Front" ? 0.19 : -0.19 };
-}
-
-function makeTriangleMesh(
-  garmentId: string,
-  primary: string,
-  sleeveColor: string,
-  sleeveStyle: string,
-  angle: number,
-) {
-  const triangles: Triangle[] = [];
-  const push = (points: [Point3, Point3, Point3], color: string) => {
-    triangles.push({
-      points,
-      color,
-      depth: points.reduce((sum, point) => sum + project(point, angle).depth, 0) / 3,
-    });
-  };
-  const sides: Surface[] = ["Back", "Front"];
-  for (const surface of sides) {
-    for (let row = 0; row < BODY_ROWS.length - 1; row++) {
-      const [y1, w1] = BODY_ROWS[row]!;
-      const [y2, w2] = BODY_ROWS[row + 1]!;
-      for (let column = 0; column < 4; column++) {
-        const t1 = -1 + column / 2;
-        const t2 = t1 + 0.5;
-        const z = surface === "Front" ? 0.19 : -0.19;
-        const p1 = { x: t1 * w1, y: y1, z };
-        const p2 = { x: t2 * w1, y: y1, z };
-        const p3 = { x: t2 * w2, y: y2, z };
-        const p4 = { x: t1 * w2, y: y2, z };
-        const light =
-          (column === 1 || column === 2 ? 1.05 : 0.88) * (row === 0 ? 1.05 : row === 3 ? 0.92 : 1);
-        const color = shade(primary, surface === "Front" ? light : light * 0.78);
-        push([p1, p2, p3], color);
-        push([p1, p3, p4], color);
-      }
-    }
-
-    if (sleeveStyle !== "Sleeveless") {
-      for (const direction of [-1, 1]) {
-        const long =
-          sleeveStyle === "Long Sleeve" || garmentId === "hoodie" || garmentId === "track";
-        const endY = long ? -0.6 : 0.12;
-        const outerX = long ? 1.17 : 1.2;
-        const points: Point3[] = [
-          { x: direction * 0.38, y: 0.62, z: 0.17 },
-          { x: direction * 0.7, y: 0.43, z: 0.18 },
-          { x: direction * 1.03, y: 0.16, z: 0.14 },
-          { x: direction * outerX, y: endY, z: 0.1 },
-          { x: direction * 1.02, y: endY, z: -0.1 },
-          { x: direction * 0.91, y: 0.1, z: -0.14 },
-          { x: direction * 0.52, y: 0.34, z: -0.16 },
-        ];
-        if (surface === "Front") {
-          push([points[0]!, points[1]!, points[6]!], shade(sleeveColor, 0.94));
-          push([points[1]!, points[2]!, points[5]!], shade(sleeveColor, 1.06));
-          push([points[1]!, points[5]!, points[6]!], shade(sleeveColor, 1.02));
-          push([points[2]!, points[3]!, points[4]!], shade(sleeveColor, 0.88));
-          push([points[2]!, points[4]!, points[5]!], shade(sleeveColor, 0.96));
-        } else {
-          push([points[0]!, points[6]!, points[1]!], shade(sleeveColor, 0.68));
-          push([points[1]!, points[5]!, points[2]!], shade(sleeveColor, 0.72));
-          push([points[1]!, points[6]!, points[5]!], shade(sleeveColor, 0.7));
-          push([points[2]!, points[4]!, points[3]!], shade(sleeveColor, 0.66));
-          push([points[2]!, points[5]!, points[4]!], shade(sleeveColor, 0.7));
-        }
-      }
-    }
-  }
-  return triangles.sort((a, b) => a.depth - b.depth);
+function isLongSleeve(garmentId: string, sleeveStyle: string) {
+  return sleeveStyle === "Long Sleeve" || garmentId === "hoodie" || garmentId === "track";
 }
 
 export function GarmentStudio3D(props: StudioProps) {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const gestureRef = useRef<CameraGesture | null>(null);
-  const angleRef = useRef(props.view === "Back" ? Math.PI : 0);
-  const snapFrameRef = useRef<number | null>(null);
-  const [angle, setAngle] = useState(angleRef.current);
-  const [logoImage, setLogoImage] = useState<HTMLImageElement | null>(null);
+  const svgRef = useRef<SVGSVGElement>(null);
+  const gestureRef = useRef<Gesture | null>(null);
+  const [selectedView, setSelectedView] = useState<StudioView>(props.view);
 
-  useEffect(() => {
-    if (!props.logoDataUrl) {
-      setLogoImage(null);
-      return;
-    }
-    const image = new Image();
-    image.onload = () => setLogoImage(image);
-    image.onerror = () => console.error("Could not render uploaded logo in 3D studio");
-    image.src = props.logoDataUrl;
-  }, [props.logoDataUrl]);
-
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    const context = canvas?.getContext("2d");
-    if (!canvas || !context) return;
-    const ratio = Math.min(window.devicePixelRatio || 1, 2);
-    canvas.width = WIDTH * ratio;
-    canvas.height = HEIGHT * ratio;
-    context.setTransform(ratio, 0, 0, ratio, 0, 0);
-    context.clearRect(0, 0, WIDTH, HEIGHT);
-    context.fillStyle = "#F8FAFC";
-    context.fillRect(0, 0, WIDTH, HEIGHT);
-
-    const floor = context.createRadialGradient(WIDTH / 2, 490, 12, WIDTH / 2, 490, 230);
-    floor.addColorStop(0, "rgba(15,23,42,.16)");
-    floor.addColorStop(1, "rgba(15,23,42,0)");
-    context.fillStyle = floor;
-    context.fillRect(50, 430, 460, 110);
-
-    const triangles = makeTriangleMesh(
-      props.garment.id,
-      props.primary,
-      props.sleeveColor,
-      props.sleeveStyle,
-      angle,
-    );
-    for (const triangle of triangles) {
-      const points = triangle.points.map((point) => project(point, angle));
-      context.beginPath();
-      context.moveTo(points[0]!.x, points[0]!.y);
-      context.lineTo(points[1]!.x, points[1]!.y);
-      context.lineTo(points[2]!.x, points[2]!.y);
-      context.closePath();
-      context.fillStyle = triangle.color;
-      context.fill();
-    }
-
-    const visibleSurface: Surface = Math.cos(angle) >= 0 ? "Front" : "Back";
-    const front = (x: number, y: number) => project(surfacePoint(x, y, visibleSurface), angle);
-    const trace = (
-      points: Array<[number, number]>,
-      stroke: string,
-      width: number,
-      dash: number[] = [],
-    ) => {
-      const projected = points.map(([x, y]) => front(x, y));
-      context.beginPath();
-      projected.forEach((point, index) =>
-        index ? context.lineTo(point.x, point.y) : context.moveTo(point.x, point.y),
-      );
-      context.strokeStyle = stroke;
-      context.lineWidth = width;
-      context.setLineDash(dash);
-      context.stroke();
-      context.setLineDash([]);
+  const surface: Surface = selectedView === "Back" ? "Back" : "Front";
+  const sideView = selectedView === "Left Side" || selectedView === "Right Side";
+  const longSleeves = isLongSleeve(props.garment.id, props.sleeveStyle);
+  const cuffY = longSleeves ? 434 : 281;
+  const pointFromPointer = (clientX: number, clientY: number): GarmentPoint | null => {
+    const svg = svgRef.current;
+    if (!svg) return null;
+    const bounds = svg.getBoundingClientRect();
+    const px = ((clientX - bounds.left) * WIDTH) / bounds.width;
+    const py = ((clientY - bounds.top) * HEIGHT) / bounds.height;
+    return {
+      x: clamp((px - WIDTH / 2) / 130, -1.1, 1.1),
+      y: clamp((300 - py) / 190, -0.9, 1.02),
+      surface,
     };
-
-    const outlineRows = BODY_ROWS.map(([y, w]) => [front(-w, y), front(w, y)] as const);
-    context.beginPath();
-    outlineRows.forEach((row, index) =>
-      index ? context.lineTo(row[1].x, row[1].y) : context.moveTo(row[1].x, row[1].y),
-    );
-    for (let index = outlineRows.length - 1; index >= 0; index--)
-      context.lineTo(outlineRows[index]![0].x, outlineRows[index]![0].y);
-    context.closePath();
-    context.strokeStyle = props.activeZone === "Body" ? "#FF6A00" : "#1E293B";
-    context.lineWidth = props.activeZone === "Body" ? 3 : 2;
-    context.stroke();
-
-    const longSleeves =
-      props.sleeveStyle === "Long Sleeve" ||
-      props.garment.id === "hoodie" ||
-      props.garment.id === "track";
-    const cuffY = longSleeves ? -0.6 : 0.12;
-    if (props.sleeveStyle !== "Sleeveless")
-      for (const dir of [-1, 1]) {
-        trace(
-          [
-            [dir * 0.38, 0.62],
-            [dir * 0.7, 0.43],
-            [dir * 1.03, 0.16],
-            [dir * (longSleeves ? 1.17 : 1.2), cuffY],
-            [dir * 1.02, cuffY],
-            [dir * 0.91, 0.1],
-            [dir * 0.52, 0.34],
-            [dir * 0.38, 0.62],
-          ],
-          props.activeZone === "Sleeves" ? "#FF6A00" : "#1E293B",
-          props.activeZone === "Sleeves" ? 3 : 1.8,
-        );
-        trace(
-          [
-            [dir * 0.38, 0.62],
-            [dir * 0.7, 0.43],
-            [dir * 1.03, 0.16],
-          ],
-          "#1E293B",
-          1.8,
-        );
-        trace(
-          [
-            [dir * 1.04, cuffY + 0.09],
-            [dir * 1.17, cuffY + 0.09],
-          ],
-          props.activeZone === "Collar" ? "#FF6A00" : props.cuffColor,
-          6,
-        );
-        trace(
-          [
-            [dir * 1.04, cuffY + 0.07],
-            [dir * 1.17, cuffY + 0.07],
-          ],
-          "#1E293B",
-          1,
-          [2, 2],
-        );
-        trace(
-          [
-            [dir * 1.04, cuffY + 0.13],
-            [dir * 1.17, cuffY + 0.13],
-          ],
-          props.cuffColor,
-          1.2,
-        );
-      }
-    trace(
-      [
-        [-0.42, 0.2],
-        [-0.34, -0.5],
-        [-0.43, -0.88],
-      ],
-      "#1E293B",
-      1,
-      [3, 3],
-    );
-    trace(
-      [
-        [0.42, 0.2],
-        [0.34, -0.5],
-        [0.43, -0.88],
-      ],
-      "#1E293B",
-      1,
-      [3, 3],
-    );
-    trace(
-      [
-        [-0.38, -0.91],
-        [0, -0.94],
-        [0.38, -0.91],
-      ],
-      "#1E293B",
-      1.1,
-      [2, 2],
-    );
-
-    if (props.garment.id === "hoodie" && visibleSurface === "Front") {
-      drawPolygon(
-        context,
-        [
-          surfacePoint(-0.2, 0.78, visibleSurface),
-          surfacePoint(-0.3, 1.03, visibleSurface),
-          surfacePoint(0, 1.12, visibleSurface),
-          surfacePoint(0.3, 1.03, visibleSurface),
-          surfacePoint(0.2, 0.78, visibleSurface),
-        ],
-        angle,
-        shade(props.trim, 0.9),
-        "#1E293B",
-        2,
-      );
-      drawPolygon(
-        context,
-        [
-          surfacePoint(-0.29, -0.18, visibleSurface),
-          surfacePoint(0.29, -0.18, visibleSurface),
-          surfacePoint(0.35, -0.52, visibleSurface),
-          surfacePoint(0, -0.62, visibleSurface),
-          surfacePoint(-0.35, -0.52, visibleSurface),
-        ],
-        angle,
-        shade(props.primary, 0.88),
-        "#1E293B",
-        1.5,
-      );
-      drawLine(
-        context,
-        [
-          surfacePoint(-0.29, -0.18, visibleSurface),
-          surfacePoint(0, -0.25, visibleSurface),
-          surfacePoint(0.29, -0.18, visibleSurface),
-        ],
-        angle,
-        "#1E293B",
-        1,
-        [2, 2],
-      );
-    }
-    if (props.garment.id === "football") {
-      drawLine(
-        context,
-        [
-          surfacePoint(-0.19, 0.8, visibleSurface),
-          surfacePoint(0, 0.68, visibleSurface),
-          surfacePoint(0.19, 0.8, visibleSurface),
-        ],
-        angle,
-        props.trim,
-        5,
-      );
-      if (props.sleeveStyle === "Raglan Sleeve")
-        trace(
-          [
-            [-0.77, 0.42],
-            [-0.4, 0.18],
-            [0, 0.3],
-            [0.4, 0.18],
-            [0.77, 0.42],
-          ],
-          "#1E293B",
-          1.2,
-        );
-    } else {
-      drawLine(
-        context,
-        [
-          surfacePoint(-0.17, 0.8, visibleSurface),
-          surfacePoint(0, 0.69, visibleSurface),
-          surfacePoint(0.17, 0.8, visibleSurface),
-        ],
-        angle,
-        props.trim,
-        4,
-      );
-    }
-    if (props.garment.id === "track") {
-      drawLine(
-        context,
-        [surfacePoint(0, 0.65, visibleSurface), surfacePoint(0, -0.9, visibleSurface)],
-        angle,
-        props.trim,
-        2,
-      );
-      for (let y = 0.42; y > -0.7; y -= 0.24)
-        drawPolygon(
-          context,
-          [
-            surfacePoint(-0.01, y, visibleSurface),
-            surfacePoint(0.01, y, visibleSurface),
-            surfacePoint(0.01, y + 0.025, visibleSurface),
-            surfacePoint(-0.01, y + 0.025, visibleSurface),
-          ],
-          angle,
-          "#1E293B",
-          "#1E293B",
-          0.5,
-        );
-    }
-
-    if (props.addPanels) {
-      if (props.panelStyle === "Side Mesh Panels") {
-        for (const dir of [-1, 1])
-          drawPolygon(
-            context,
-            [
-              surfacePoint(dir * 0.36, 0.2, visibleSurface),
-              surfacePoint(dir * 0.4, 0.17, visibleSurface),
-              surfacePoint(dir * 0.34, -0.82, visibleSurface),
-              surfacePoint(dir * 0.29, -0.84, visibleSurface),
-            ],
-            angle,
-            props.panelColor,
-            props.activeZone === "Panels" ? "#FF6A00" : "#1E293B",
-            1.5,
-          );
-      } else if (props.panelStyle === "Shoulder Yoke") {
-        drawPolygon(
-          context,
-          [
-            surfacePoint(-0.43, 0.58, visibleSurface),
-            surfacePoint(0, 0.31, visibleSurface),
-            surfacePoint(0.43, 0.58, visibleSurface),
-            surfacePoint(0.35, 0.67, visibleSurface),
-            surfacePoint(-0.35, 0.67, visibleSurface),
-          ],
-          angle,
-          props.panelColor,
-          props.activeZone === "Panels" ? "#FF6A00" : "#1E293B",
-          1.5,
-        );
-      } else {
-        drawPolygon(
-          context,
-          [
-            surfacePoint(-0.39, 0.1, visibleSurface),
-            surfacePoint(0.39, 0.1, visibleSurface),
-            surfacePoint(0.39, -0.22, visibleSurface),
-            surfacePoint(-0.39, -0.22, visibleSurface),
-          ],
-          angle,
-          props.panelColor,
-          props.activeZone === "Panels" ? "#FF6A00" : "#1E293B",
-          1.5,
-        );
-      }
-    }
-    if (props.addStripes) {
-      context.save();
-      context.lineWidth = props.stripeWidth;
-      context.strokeStyle = props.stripeColor;
-      if (props.stripeStyle === "Shoulder Piping")
-        trace(
-          [
-            [-0.78, 0.42],
-            [-0.42, 0.18],
-            [0.42, 0.18],
-            [0.78, 0.42],
-          ],
-          props.stripeColor,
-          props.stripeWidth,
-        );
-      if (props.stripeStyle === "Center Racing Stripe") {
-        trace(
-          [
-            [-0.07, 0.4],
-            [-0.07, -0.9],
-          ],
-          props.stripeColor,
-          props.stripeWidth,
-        );
-        trace(
-          [
-            [0.07, 0.4],
-            [0.07, -0.9],
-          ],
-          props.stripeColor,
-          props.stripeWidth,
-        );
-      }
-      if (props.stripeStyle === "Chest Band")
-        trace(
-          [
-            [-0.4, 0.02],
-            [0, -0.02],
-            [0.4, 0.02],
-          ],
-          props.stripeColor,
-          props.stripeWidth * 2,
-        );
-      if (props.stripeStyle === "Double Cuff Stripes")
-        for (const dir of [-1, 1]) {
-          trace(
-            [
-              [dir * 1.02, cuffY + 0.14],
-              [dir * 1.18, cuffY + 0.14],
-            ],
-            props.stripeColor,
-            props.stripeWidth,
-          );
-          trace(
-            [
-              [dir * 1.02, cuffY + 0.04],
-              [dir * 1.18, cuffY + 0.04],
-            ],
-            props.stripeColor,
-            props.stripeWidth,
-          );
-        }
-      context.restore();
-    }
-
-    const logoVisible =
-      props.addLogo && (props.logoSurface === visibleSurface || Math.abs(Math.sin(angle)) > 0.82);
-    if (logoVisible) {
-      const logoPoint = project(
-        surfacePoint(props.logoPositionX, props.logoPositionY, props.logoSurface),
-        angle,
-      );
-      const perspectiveWidth =
-        props.logoSize *
-        Math.max(0.12, Math.abs(Math.cos(angle)) + Math.abs(Math.sin(angle)) * 0.35);
-      if (logoImage) {
-        context.drawImage(
-          logoImage,
-          logoPoint.x - perspectiveWidth / 2,
-          logoPoint.y - props.logoSize / 2,
-          perspectiveWidth,
-          props.logoSize,
-        );
-      } else if (props.brand.trim()) {
-        context.fillStyle = "#fff";
-        context.font = "700 12px Arial";
-        context.textAlign = "center";
-        context.fillText(props.brand.slice(0, 16).toUpperCase(), logoPoint.x, logoPoint.y);
-      }
-    }
-    if (props.addBackPrint && visibleSurface === "Back") {
-      const namePoint = project(surfacePoint(0, 0.32, "Back"), angle);
-      const numberPoint = project(surfacePoint(0, -0.3, "Back"), angle);
-      context.fillStyle = "#fff";
-      context.strokeStyle = "#1E293B";
-      context.textAlign = "center";
-      context.font = "800 14px Arial";
-      context.fillText(props.backName.slice(0, 16).toUpperCase(), namePoint.x, namePoint.y);
-      context.font = "900 82px Arial Black, Arial";
-      context.lineWidth = 1.5;
-      context.strokeText(props.backNumber.slice(0, 3), numberPoint.x, numberPoint.y);
-      context.fillText(props.backNumber.slice(0, 3), numberPoint.x, numberPoint.y);
-    }
-
-    const sheen = context.createLinearGradient(150, 100, 430, 520);
-    sheen.addColorStop(0, "rgba(255,255,255,.2)");
-    sheen.addColorStop(0.38, "rgba(255,255,255,0)");
-    sheen.addColorStop(0.72, "rgba(15,23,42,.12)");
-    sheen.addColorStop(1, "rgba(255,255,255,.08)");
-    context.globalCompositeOperation = "soft-light";
-    context.fillStyle = sheen;
-    context.fillRect(0, 0, WIDTH, HEIGHT);
-    context.globalCompositeOperation = "source-over";
-  }, [angle, logoImage, props]);
-
-  useEffect(() => {
-    angleRef.current = angle;
-  }, [angle]);
-
-  useEffect(
-    () => () => {
-      if (snapFrameRef.current !== null) cancelAnimationFrame(snapFrameRef.current);
-    },
-    [],
-  );
-
-  const positionFromPointer = (clientX: number, clientY: number) => {
-    const canvas = canvasRef.current;
-    if (!canvas) return null;
-    const bounds = canvas.getBoundingClientRect();
-    const sx = ((clientX - bounds.left) * WIDTH) / bounds.width;
-    const sy = ((clientY - bounds.top) * HEIGHT) / bounds.height;
-    const projectedX = (sx - WIDTH / 2) / SCALE;
-    const projectedY = (HEIGHT / 2 - sy) / SCALE;
-    const currentAngle = angleRef.current;
-    const surface: Surface = Math.cos(currentAngle) >= 0 ? "Front" : "Back";
-    const depth = surface === "Front" ? 0.19 : -0.19;
-    const localX = Math.cos(currentAngle) * projectedX - Math.sin(currentAngle) * depth;
-    const localY = projectedY;
-    return { x: clamp(localX, -1.1, 1.1), y: clamp(localY, -0.9, 1.02), surface, sx, sy };
   };
-
-  const handlePointerDown = (event: PointerEvent<HTMLCanvasElement>) => {
+  const logoPoint = {
+    x: WIDTH / 2 + props.logoPositionX * 130,
+    y: 300 - props.logoPositionY * 190,
+  };
+  const handlePointerDown = (event: PointerEvent<SVGSVGElement>) => {
     event.currentTarget.setPointerCapture(event.pointerId);
-    const location = positionFromPointer(event.clientX, event.clientY);
-    const currentLogo =
-      location &&
+    const point = pointFromPointer(event.clientX, event.clientY);
+    const draggingLogo =
+      point !== null &&
       props.addLogo &&
-      Math.hypot(
-        location.sx -
-          project(
-            surfacePoint(props.logoPositionX, props.logoPositionY, props.logoSurface),
-            angleRef.current,
-          ).x,
-        location.sy -
-          project(
-            surfacePoint(props.logoPositionX, props.logoPositionY, props.logoSurface),
-            angleRef.current,
-          ).y,
-      ) <
-        props.logoSize * 0.8;
+      Math.hypot(point.x * 130 + WIDTH / 2 - logoPoint.x, 300 - point.y * 190 - logoPoint.y) <
+        Math.max(props.logoSize * 0.8, 24);
     gestureRef.current = {
       x: event.clientX,
       y: event.clientY,
-      lastX: event.clientX,
       moved: false,
-      draggingLogo: Boolean(currentLogo),
+      draggingLogo,
     };
   };
-
-  const handlePointerMove = (event: PointerEvent<HTMLCanvasElement>) => {
+  const handlePointerMove = (event: PointerEvent<SVGSVGElement>) => {
     const gesture = gestureRef.current;
     if (!gesture) return;
     if (Math.abs(event.clientX - gesture.x) + Math.abs(event.clientY - gesture.y) > 4)
       gesture.moved = true;
     if (gesture.draggingLogo && props.addLogo) {
-      const location = positionFromPointer(event.clientX, event.clientY);
-      if (location) props.onLogoPlace(props.placement, location.x, location.y, location.surface);
-    } else {
-      const deltaX = event.clientX - gesture.lastX;
-      setAngle((current) => current + deltaX * 0.012);
+      const point = pointFromPointer(event.clientX, event.clientY);
+      if (point) props.onLogoPlace(props.placement, point.x, point.y, point.surface);
     }
-    gesture.lastX = event.clientX;
   };
-
-  const handlePointerUp = (event: PointerEvent<HTMLCanvasElement>) => {
+  const handlePointerUp = (event: PointerEvent<SVGSVGElement>) => {
     const gesture = gestureRef.current;
     if (!gesture) return;
     if (!gesture.moved && !gesture.draggingLogo) {
-      const location = positionFromPointer(event.clientX, event.clientY);
-      if (location && Math.abs(location.x) < 1.18 && location.y > -0.9 && location.y < 0.88) {
+      const point = pointFromPointer(event.clientX, event.clientY);
+      if (point && Math.abs(point.x) < 1.18 && point.y > -0.9 && point.y < 0.88) {
         if (props.addLogo) {
           const placement: Placement =
-            location.x < -0.57
+            point.x < -0.57
               ? "Left Sleeve"
-              : location.x > 0.57
+              : point.x > 0.57
                 ? "Right Sleeve"
-                : location.surface === "Back"
+                : point.surface === "Back"
                   ? "Back"
-                  : location.x < -0.16
+                  : point.x < -0.16
                     ? "Left Chest"
                     : "Center Chest";
-          props.onLogoPlace(placement, location.x, location.y, location.surface);
+          props.onLogoPlace(placement, point.x, point.y, point.surface);
           props.onZoneSelect("Logo");
         } else {
           props.onZoneSelect(
-            Math.abs(location.x) > 0.42 ? "Sleeves" : location.y > 0.68 ? "Collar" : "Body",
+            Math.abs(point.x) > 0.42 ? "Sleeves" : point.y > 0.68 ? "Collar" : "Body",
           );
         }
       }
     }
     gestureRef.current = null;
   };
-
-  const snapTo = (target: number, targetView: Surface) => {
-    if (snapFrameRef.current !== null) cancelAnimationFrame(snapFrameRef.current);
-    const start = angleRef.current;
-    const delta = Math.atan2(Math.sin(target - start), Math.cos(target - start));
-    const started = performance.now();
-    const step = (now: number) => {
-      const t = clamp((now - started) / 360, 0, 1);
-      const eased = 1 - (1 - t) ** 3;
-      const next = start + delta * eased;
-      angleRef.current = next;
-      setAngle(next);
-      if (t < 1) snapFrameRef.current = requestAnimationFrame(step);
-      else {
-        angleRef.current = target;
-        setAngle(target);
-        snapFrameRef.current = null;
-      }
-    };
-    snapFrameRef.current = requestAnimationFrame(step);
-    props.onViewChange(targetView);
+  const selectView = (view: StudioView) => {
+    setSelectedView(view);
+    props.onViewChange(view === "Back" ? "Back" : "Front");
   };
 
-  const viewLabel =
-    Math.abs(Math.sin(angle)) > 0.72
-      ? Math.sin(angle) < 0
-        ? "Left Side"
-        : "Right Side"
-      : Math.cos(angle) < 0
-        ? "Back"
-        : "Front";
+  const outline = props.activeZone === "Body" ? "#FF6A00" : "#334155";
+  const sleeveOutline = props.activeZone === "Sleeves" ? "#FF6A00" : "#334155";
+  const panelOutline = props.activeZone === "Panels" ? "#FF6A00" : "#526176";
+  const mirroredSide = selectedView === "Right Side";
 
   return (
     <div className="mx-auto w-full max-w-[520px] overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
       <div className="flex items-center justify-between border-b border-slate-100 px-3 py-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">
-        <span>3D Garment Studio · {viewLabel}</span>
-        <span>{props.gsm} · drag to rotate</span>
+        <span>2D Garment Studio · {selectedView}</span>
+        <span>{props.gsm}</span>
       </div>
-      <canvas
-        ref={canvasRef}
-        aria-label={`${props.garment.name} interactive 3D model. Drag to rotate or tap to place logo.`}
-        className="block h-auto w-full touch-none cursor-grab active:cursor-grabbing"
+      <svg
+        ref={svgRef}
+        viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
+        role="img"
+        aria-label={`${props.garment.name} ${selectedView.toLowerCase()} technical flat. Tap to place a logo or select a garment zone; drag a placed logo to adjust.`}
+        className="block h-auto w-full touch-none cursor-crosshair"
         style={{ aspectRatio: `${WIDTH} / ${HEIGHT}` }}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
@@ -775,33 +165,347 @@ export function GarmentStudio3D(props: StudioProps) {
         onPointerCancel={() => {
           gestureRef.current = null;
         }}
-      />
+      >
+        <defs>
+          <clipPath id="garment-body-clip">
+            <path d={bodyPath} />
+          </clipPath>
+        </defs>
+        <rect width={WIDTH} height={HEIGHT} fill="#F8FAFC" />
+        {sideView ? (
+          <g transform={mirroredSide ? `translate(${WIDTH} 0) scale(-1 1)` : undefined}>
+            <path
+              d="M253 166 Q265 151 279 150 L294 159 Q306 171 311 193 L324 222 L316 251 L307 269 L311 438 Q310 466 294 477 L265 477 Q250 469 251 442 L253 278 Q239 265 235 242 L236 204 Q239 182 253 166 Z"
+              fill={props.primary}
+              stroke={outline}
+              strokeWidth="2"
+              strokeLinejoin="round"
+            />
+            <path
+              d={
+                longSleeves
+                  ? "M259 169 Q247 167 243 185 L230 228 Q227 239 235 247 L252 257 L265 227 L273 181 Z"
+                  : "M259 169 Q247 167 243 185 L231 217 L252 232 L269 198 Z"
+              }
+              fill={props.sleeveColor}
+              stroke={sleeveOutline}
+              strokeWidth="2"
+              strokeLinejoin="round"
+            />
+            <path
+              d="M251 249 Q265 257 309 250"
+              fill="none"
+              stroke="#64748B"
+              strokeWidth="1.2"
+              strokeDasharray="3 4"
+            />
+            <path
+              d="M259 466 Q281 472 304 465 M260 471 Q281 477 304 470"
+              fill="none"
+              stroke="#475569"
+              strokeWidth="1"
+            />
+            {longSleeves && (
+              <path
+                d={`M232 ${cuffY - 5} Q241 ${cuffY + 1} 252 ${cuffY + 5} L248 ${cuffY + 16} Q238 ${cuffY + 12} 228 ${cuffY + 6} Z`}
+                fill={props.cuffColor}
+                stroke="#475569"
+                strokeWidth="1"
+              />
+            )}
+            {props.garment.id === "hoodie" && (
+              <path
+                d="M267 158 Q280 146 294 158 L300 178 Q281 187 260 177 Z"
+                fill={props.trim}
+                stroke="#334155"
+                strokeWidth="1.5"
+              />
+            )}
+            {props.addLogo && props.logoSurface === surface && (
+              <g transform={`translate(${logoPoint.x} ${logoPoint.y})`}>
+                {props.logoDataUrl ? (
+                  <image
+                    href={props.logoDataUrl}
+                    x={-props.logoSize / 2}
+                    y={-props.logoSize / 2}
+                    width={props.logoSize}
+                    height={props.logoSize}
+                    preserveAspectRatio="xMidYMid meet"
+                  />
+                ) : (
+                  <text
+                    textAnchor="middle"
+                    dominantBaseline="central"
+                    fill="#fff"
+                    fontSize="12"
+                    fontWeight="700"
+                  >
+                    {props.brand.slice(0, 16).toUpperCase()}
+                  </text>
+                )}
+              </g>
+            )}
+          </g>
+        ) : (
+          <g>
+            <g transform="translate(560 0) scale(-1 1)">
+              {props.sleeveStyle !== "Sleeveless" && (
+                <path
+                  d={longSleeves ? longSleevePath : sleevePath}
+                  fill={props.sleeveColor}
+                  stroke={sleeveOutline}
+                  strokeWidth="2"
+                  strokeLinejoin="round"
+                />
+              )}
+              <path
+                d={bodyPath}
+                fill={props.primary}
+                stroke={outline}
+                strokeWidth="2"
+                strokeLinejoin="round"
+              />
+              {props.addPanels && (
+                <g clipPath="url(#garment-body-clip)">
+                  {props.panelStyle === "Side Mesh Panels" ? (
+                    <>
+                      <path
+                        d="M198 205 L225 201 L224 463 L200 461 Z"
+                        fill={props.panelColor}
+                        stroke={panelOutline}
+                        strokeWidth="1.5"
+                      />
+                      <path
+                        d="M362 205 L335 201 L336 463 L360 461 Z"
+                        fill={props.panelColor}
+                        stroke={panelOutline}
+                        strokeWidth="1.5"
+                      />
+                    </>
+                  ) : props.panelStyle === "Shoulder Yoke" ? (
+                    <path
+                      d="M171 176 Q224 171 280 205 Q336 171 389 176 L373 229 Q329 220 280 244 Q231 220 187 229 Z"
+                      fill={props.panelColor}
+                      stroke={panelOutline}
+                      strokeWidth="1.5"
+                    />
+                  ) : (
+                    <path
+                      d="M190 247 Q280 254 370 247 L370 311 Q280 318 190 311 Z"
+                      fill={props.panelColor}
+                      stroke={panelOutline}
+                      strokeWidth="1.5"
+                    />
+                  )}
+                </g>
+              )}
+              {props.addStripes && (
+                <g
+                  fill="none"
+                  stroke={props.stripeColor}
+                  strokeWidth={props.stripeWidth}
+                  strokeLinecap="round"
+                >
+                  {props.stripeStyle === "Shoulder Piping" && (
+                    <path d="M146 215 Q183 180 224 192 L280 205 L336 192 Q377 180 414 215" />
+                  )}
+                  {props.stripeStyle === "Center Racing Stripe" && (
+                    <path d="M270 218 L270 465 M290 218 L290 465" />
+                  )}
+                  {props.stripeStyle === "Chest Band" && (
+                    <path d="M200 269 Q280 279 360 269" strokeWidth={props.stripeWidth * 2} />
+                  )}
+                  {props.stripeStyle === "Double Cuff Stripes" && longSleeves && (
+                    <path
+                      d={`M116 ${cuffY - 13} L146 ${cuffY - 13} M116 ${cuffY - 4} L146 ${cuffY - 4} M414 ${cuffY - 13} L444 ${cuffY - 13} M414 ${cuffY - 4} L444 ${cuffY - 4}`}
+                    />
+                  )}
+                </g>
+              )}
+              {props.sleeveStyle !== "Sleeveless" && longSleeves && (
+                <g fill={props.cuffColor} stroke="#475569" strokeWidth="1">
+                  <path
+                    d={`M114 ${cuffY - 7} L145 ${cuffY - 7} L148 ${cuffY + 11} L119 ${cuffY + 12} Z`}
+                  />
+                  <path
+                    d={`M415 ${cuffY - 7} L446 ${cuffY - 7} L441 ${cuffY + 12} L412 ${cuffY + 11} Z`}
+                  />
+                </g>
+              )}
+              {props.garment.id === "hoodie" && surface === "Front" && (
+                <>
+                  <path
+                    d="M230 153 Q228 112 280 102 Q332 112 330 153 L310 174 Q280 166 250 174 Z"
+                    fill={props.trim}
+                    stroke="#334155"
+                    strokeWidth="2"
+                  />
+                  <path
+                    d="M280 112 L280 163 M235 366 Q280 351 325 366 L337 414 Q280 426 223 414 Z"
+                    fill={props.primary}
+                    stroke="#526176"
+                    strokeWidth="1.5"
+                  />
+                  <path
+                    d="M235 366 Q280 379 325 366"
+                    fill="none"
+                    stroke="#526176"
+                    strokeWidth="1"
+                    strokeDasharray="3 4"
+                  />
+                </>
+              )}
+              {props.garment.id === "track" && surface === "Front" && (
+                <>
+                  <path
+                    d="M262 144 L262 468 M298 144 L298 468"
+                    fill="none"
+                    stroke={props.trim}
+                    strokeWidth="3"
+                  />
+                  <path
+                    d="M280 174 L280 464"
+                    fill="none"
+                    stroke="#334155"
+                    strokeWidth="1.2"
+                    strokeDasharray="3 5"
+                  />
+                </>
+              )}
+              {props.garment.id === "football" && surface === "Front" && (
+                <path
+                  d="M239 144 Q248 178 280 181 Q312 178 321 144"
+                  fill="none"
+                  stroke={props.trim}
+                  strokeWidth="5"
+                />
+              )}
+              <path
+                d={surface === "Front" ? frontNeckline : backNeckline}
+                fill="none"
+                stroke={props.garment.id === "football" ? props.trim : "#64748B"}
+                strokeWidth={props.garment.id === "football" ? 4 : 1.5}
+                strokeLinecap="round"
+              />
+              {props.garment.id !== "football" && (
+                <>
+                  <path
+                    d={
+                      surface === "Front"
+                        ? "M235 139 Q241 178 280 182 Q319 178 325 139"
+                        : "M235 139 Q244 165 280 168 Q316 165 325 139"
+                    }
+                    fill="none"
+                    stroke={props.trim}
+                    strokeWidth="7"
+                    strokeLinecap="round"
+                  />
+                  <path
+                    d={
+                      surface === "Front"
+                        ? "M237 139 Q244 174 280 178 Q316 174 323 139"
+                        : "M237 139 Q246 162 280 164 Q314 162 323 139"
+                    }
+                    fill="none"
+                    stroke="#526176"
+                    strokeWidth="1"
+                    strokeDasharray="2 3"
+                  />
+                </>
+              )}
+              {props.sleeveStyle !== "Sleeveless" && (
+                <>
+                  <path
+                    d={
+                      longSleeves
+                        ? "M116 425 Q131 433 151 432 M410 432 Q429 433 444 425"
+                        : "M116 277 Q132 286 149 282 M411 282 Q428 286 444 277"
+                    }
+                    fill="none"
+                    stroke="#475569"
+                    strokeWidth="1.2"
+                  />
+                  <path
+                    d="M185 163 Q191 187 199 203 M375 163 Q369 187 361 203"
+                    fill="none"
+                    stroke="#64748B"
+                    strokeWidth="1.1"
+                    strokeDasharray="3 4"
+                  />
+                </>
+              )}
+              <path
+                d="M209 464 Q280 473 351 464 M211 469 Q280 478 349 469"
+                fill="none"
+                stroke="#475569"
+                strokeWidth="1"
+              />
+              {surface === "Back" && props.addBackPrint && (
+                <g textAnchor="middle" fill="#fff" stroke="#334155" strokeWidth="1">
+                  <text x="280" y="250" fontSize="18" fontWeight="700" strokeWidth="0">
+                    {props.backName.slice(0, 16).toUpperCase()}
+                  </text>
+                  <text
+                    x="280"
+                    y="365"
+                    fontSize="96"
+                    fontWeight="900"
+                    strokeWidth="2"
+                    paintOrder="stroke"
+                  >
+                    {props.backNumber.slice(0, 3)}
+                  </text>
+                </g>
+              )}
+            </g>
+            {props.addLogo && props.logoSurface === surface && (
+              <g transform={`translate(${logoPoint.x} ${logoPoint.y})`}>
+                {props.logoDataUrl ? (
+                  <image
+                    href={props.logoDataUrl}
+                    x={-props.logoSize / 2}
+                    y={-props.logoSize / 2}
+                    width={props.logoSize}
+                    height={props.logoSize}
+                    preserveAspectRatio="xMidYMid meet"
+                  />
+                ) : (
+                  <text
+                    textAnchor="middle"
+                    dominantBaseline="central"
+                    fill="#fff"
+                    fontSize="12"
+                    fontWeight="700"
+                  >
+                    {props.brand.slice(0, 16).toUpperCase()}
+                  </text>
+                )}
+              </g>
+            )}
+          </g>
+        )}
+      </svg>
       <div
         className="grid grid-cols-4 gap-1 border-t border-slate-100 p-2"
         role="group"
-        aria-label="3D camera view"
+        aria-label="Garment view"
       >
-        {[
-          { label: "Front", angle: 0, view: "Front" as const },
-          { label: "Back", angle: Math.PI, view: "Back" as const },
-          { label: "Left Side", angle: -Math.PI / 2, view: "Front" as const },
-          { label: "Right Side", angle: Math.PI / 2, view: "Front" as const },
-        ].map((camera) => (
+        {(["Front", "Back", "Left Side", "Right Side"] as const).map((view) => (
           <Button
-            key={camera.label}
+            key={view}
             type="button"
             size="sm"
-            variant={viewLabel === camera.label ? "default" : "outline"}
-            onClick={() => snapTo(camera.angle, camera.view)}
+            variant={selectedView === view ? "default" : "outline"}
+            onClick={() => selectView(view)}
           >
-            {camera.label}
+            {view}
           </Button>
         ))}
       </div>
       <p className="pb-2 text-center text-[11px] text-slate-500">
         {props.addLogo
           ? "Tap garment to place logo · drag placed logo to adjust"
-          : "Drag to rotate 360° · tap a garment zone to select"}
+          : "Tap a garment zone to select"}
       </p>
     </div>
   );
