@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { MetricCard, PortalHeader, SpecProofBadge } from "@/components/portal-ui";
 import { PortalActionToolbar } from "@/components/portal-action-toolbar";
 import { ProductCatalog } from "@/components/product-catalog";
+import { ProductCustomizer } from "@/components/product-customizer";
 
 export const Route = createFileRoute("/buyer")({
   head: () => ({ meta: [{ title: "Buyer Magic Link — KitFlow" }, { name: "description", content: "Global buyers sign in with a magic link." }, { property: "og:title", content: "Buyer Magic Link — KitFlow" }, { property: "og:description", content: "Passwordless buyer access." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
@@ -52,6 +53,7 @@ function Buyer() {
             </div>
           </section>
         </div>
+        <ProductCustomizer />
         <div id="buyer-catalog" className="mt-12 scroll-mt-24 border-t border-slate-200 pt-8 dark:border-slate-800">
           <ProductCatalog />
         </div>

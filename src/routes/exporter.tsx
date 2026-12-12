@@ -14,20 +14,22 @@ import { PortalActionToolbar } from "@/components/portal-action-toolbar";
 import { ProductCatalog } from "@/components/product-catalog";
 import { UrduTranslator } from "@/components/urdu-translator";
 import { OrdersTab } from "@/components/orders-tab";
+import { ProductCustomizer } from "@/components/product-customizer";
 import { leads, products, formatPrice, currencies, type Currency, type Lead } from "@/lib/kitflow-data";
 
 export const Route = createFileRoute("/exporter")({
-  head: () => ({ meta: [{ title: "Exporter Dashboard — KitFlow" }, { name: "description", content: "Find buyers, run your storefront and prove quality." }, { property: "og:title", content: "Exporter Dashboard — KitFlow" }, { property: "og:description", content: "Apex Sportswear exporter hub." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
+  head: () => ({ meta: [{ title: "Exporter Dashboard — KitFlow" }, { name: "description", content: "Find buyers, run your storefront, customize sample apparel, and prove quality." }, { property: "og:title", content: "Exporter Dashboard — KitFlow" }, { property: "og:description", content: "Apex Sportswear exporter hub." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
   component: Exporter,
 });
 
-type Tab = "home" | "leads" | "catalog" | "store" | "orders";
+type Tab = "home" | "leads" | "catalog" | "store" | "orders" | "customizer";
 const tabs = [
   { id: "home" as const, label: "Home Hub", icon: Home },
   { id: "leads" as const, label: "Buyer Leads & Drip", icon: Users },
   { id: "catalog" as const, label: "Product Catalog", icon: Store },
   { id: "store" as const, label: "Mini-Storefront", icon: Store },
   { id: "orders" as const, label: "Orders & Quality Proof", icon: ClipboardList },
+  { id: "customizer" as const, label: "Live Sample Studio", icon: Sparkles },
 ];
 
 function Exporter() {
@@ -60,12 +62,14 @@ function Exporter() {
             { label: "Find buyers", icon: Search, onClick: () => setTab("leads") },
             { label: "Open product catalog", icon: Store, onClick: () => setTab("catalog") },
             { label: "Review orders & proof", icon: ClipboardList, onClick: () => setTab("orders") },
+            { label: "Customize a sample", icon: Sparkles, onClick: () => setTab("customizer") },
           ]} />
           {tab === "home" && <HomeHub go={setTab} />}
           {tab === "leads" && <LeadsTab />}
           {tab === "catalog" && <ProductCatalog editable />}
           {tab === "store" && <StoreTab />}
           {tab === "orders" && <OrdersTab />}
+          {tab === "customizer" && <ProductCustomizer />}
         </main>
       </div>
     </div>

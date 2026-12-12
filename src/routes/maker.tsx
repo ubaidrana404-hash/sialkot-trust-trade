@@ -1,5 +1,5 @@
 import { createFileRoute, useRouter, type ErrorComponentProps } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Camera, Factory, PackageCheck, ShieldCheck } from "lucide-react";
@@ -11,11 +11,13 @@ import { CameraProof } from "@/components/camera-proof";
 import { PortalActionToolbar } from "@/components/portal-action-toolbar";
 import { MetricCard, PortalHeader, SpecProofBadge } from "@/components/portal-ui";
 import { UrduTranslator } from "@/components/urdu-translator";
+import type { MakerSheetSpec } from "@/components/product-customizer";
 import { acceptJob, completeJob, setMachinesFree } from "@/lib/kitflow.functions";
 import { makerPortalQuery } from "@/lib/kitflow-queries";
 
 export const Route = createFileRoute("/maker")({
   head: () => ({ meta: [{ title: "Karigar Portal — KitFlow" }, { name: "description", content: "Mobile job sheets for Sialkot makers." }, { property: "og:title", content: "Karigar Portal — KitFlow" }, { property: "og:description", content: "Urdu job sheets and live proof for local makers." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
+  validateSearch: (search: Record<string, unknown>) => ({ makerSheet: typeof search.makerSheet === "string" ? search.makerSheet : undefined }),
   loader: ({ context }) => context.queryClient.ensureQueryData(makerPortalQuery()),
   component: Maker,
   errorComponent: MakerError,
@@ -28,6 +30,7 @@ function MakerError({ reset }: ErrorComponentProps) {
 }
 
 function Maker() {
+  const { makerSheet } = Route.useSearch();
   const { data } = useSuspenseQuery(makerPortalQuery());
   const qc = useQueryClient();
   const setFreeFn = useServerFn(setMachinesFree);
@@ -39,6 +42,18 @@ function Maker() {
   const complete = useMutation({ mutationFn: completeFn, onSuccess: () => toast.success("Batch completed · بیچ مکمل"), onSettled: refresh, onError: (error) => toast.error(error.message || "Couldn't complete the batch. Try again.") });
   const [pendingFree, setPendingFree] = useState<boolean | null>(null);
   const [cam, setCam] = useState<string | null>(null);
+  const [incomingSheet, setIncomingSheet] = useState<MakerSheetSpec | null>(null);
+  useEffect(() => {
+    if (!makerSheet) return;
+    try {
+      const candidate: unknown = JSON.parse(makerSheet);
+      if (isMakerSheetSpec(candidate)) setIncomingSheet(candidate);
+      else toast.error("The incoming maker sheet could not be read.");
+    } catch (error) {
+      console.error("Could not parse incoming maker sheet", error);
+      toast.error("The incoming maker sheet could not be read.");
+    }
+  }, [makerSheet]);
   const free = toggle.isPending && pendingFree !== null ? pendingFree : data.maker.machines_free;
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950">
@@ -51,6 +66,17 @@ function Maker() {
       ]} />
       <div className="flex flex-wrap items-end justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-[0.16em] text-[#FF6A00]">Door C · Maker workspace</p><h1 className="mt-1 flex items-center gap-2 text-2xl font-extrabold tracking-tight text-slate-950 dark:text-white"><Factory className="size-5 text-[#FF6A00]" />{data.maker.name}</h1><p className="font-urdu text-sm text-slate-500 dark:text-slate-400" dir="rtl">اگوکی روڈ، سیالکوٹ</p></div><SpecProofBadge>Verified franking · {data.maker.franking_score}/100</SpecProofBadge></div>
       <div className="mt-5"><UrduTranslator /></div>
+      {incomingSheet && (
+        <section className="mt-5 rounded-xl border-2 border-[#FF6A00] bg-white p-5 shadow-sm dark:bg-slate-900" aria-label="Incoming custom maker sheet">
+          <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#FF6A00]">New custom sample · Door A/B handoff</p>
+          <h2 className="mt-1 text-lg font-extrabold">{incomingSheet.product} · {incomingSheet.sku}</h2>
+          <p className="mt-1 text-sm text-muted-foreground">Brand: {incomingSheet.brand || "Unbranded sample"} · {incomingSheet.material} · {incomingSheet.gsm}</p>
+          <p className="mt-2 text-sm">Logo: {incomingSheet.logoPlacement} · Stitching: {incomingSheet.stitching}</p>
+          <p className="mt-1 text-sm">Body / trim / accent: {incomingSheet.primary.pantone} / {incomingSheet.trim.pantone} / {incomingSheet.accent.pantone}</p>
+          <p className="mt-1 text-sm">Sample sizes S–XXL: {Object.values(incomingSheet.sizeBreakdown).join(" / ")} · Labor estimate: PKR {incomingSheet.laborPkr.toLocaleString()} / pc</p>
+          <p className="mt-3 text-xs text-muted-foreground">Handoff preview only. Assigning this as a production job requires exporter review and factory confirmation.</p>
+        </section>
+      )}
       <div className="mt-5 grid gap-3 sm:grid-cols-3">
         <MetricCard title="Incoming Job Sheets" value={`${data.jobs.length}`} trend="Live queue" detail="Assigned by exporters" icon={PackageCheck} />
         <MetricCard title="Daily Capacity" value={`${data.maker.capacity_per_day}`} trend={free ? "Machines available" : "Machines busy"} detail="Pieces per day" icon={Factory} />
@@ -86,4 +112,26 @@ function Maker() {
       </main>
     </div>
   );
+}
+
+function isMakerSheetSpec(value: unknown): value is MakerSheetSpec {
+  if (typeof value !== "object" || value === null) return false;
+  const sheet = value as Record<string, unknown>;
+  const colorSpec = (color: unknown) =>
+    typeof color === "object" && color !== null &&
+    typeof (color as Record<string, unknown>).hex === "string" &&
+    typeof (color as Record<string, unknown>).pantone === "string";
+  const sizes = sheet.sizeBreakdown;
+  return typeof sheet.sku === "string" &&
+    typeof sheet.product === "string" &&
+    typeof sheet.brand === "string" &&
+    colorSpec(sheet.primary) && colorSpec(sheet.trim) && colorSpec(sheet.accent) &&
+    typeof sheet.material === "string" &&
+    typeof sheet.gsm === "string" &&
+    typeof sheet.stitching === "string" &&
+    ["Left Chest", "Center Chest", "Back Neck"].includes(String(sheet.logoPlacement)) &&
+    typeof sizes === "object" && sizes !== null &&
+    ["S", "M", "L", "XL", "XXL"].every((size) => Number.isInteger((sizes as Record<string, unknown>)[size])) &&
+    typeof sheet.fobUsd === "number" && Number.isFinite(sheet.fobUsd) &&
+    typeof sheet.laborPkr === "number" && Number.isFinite(sheet.laborPkr);
 }
