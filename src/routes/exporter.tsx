@@ -10,6 +10,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { MetricCard, PortalHeader, ProductThumbnail, SpecProofBadge } from "@/components/portal-ui";
+import { PortalActionToolbar } from "@/components/portal-action-toolbar";
+import { ProductCatalog } from "@/components/product-catalog";
+import { UrduTranslator } from "@/components/urdu-translator";
 import { OrdersTab } from "@/components/orders-tab";
 import { leads, products, formatPrice, currencies, type Currency, type Lead } from "@/lib/kitflow-data";
 
@@ -18,10 +21,11 @@ export const Route = createFileRoute("/exporter")({
   component: Exporter,
 });
 
-type Tab = "home" | "leads" | "store" | "orders";
+type Tab = "home" | "leads" | "catalog" | "store" | "orders";
 const tabs = [
   { id: "home" as const, label: "Home Hub", icon: Home },
   { id: "leads" as const, label: "Buyer Leads & Drip", icon: Users },
+  { id: "catalog" as const, label: "Product Catalog", icon: Store },
   { id: "store" as const, label: "Mini-Storefront", icon: Store },
   { id: "orders" as const, label: "Orders & Quality Proof", icon: ClipboardList },
 ];
@@ -52,8 +56,14 @@ function Exporter() {
           </div>
         </aside>
         <main className="print:p-0 min-w-0 flex-1 p-4 sm:p-6 lg:p-8">
+          <PortalActionToolbar actions={[
+            { label: "Find buyers", icon: Search, onClick: () => setTab("leads") },
+            { label: "Open product catalog", icon: Store, onClick: () => setTab("catalog") },
+            { label: "Review orders & proof", icon: ClipboardList, onClick: () => setTab("orders") },
+          ]} />
           {tab === "home" && <HomeHub go={setTab} />}
           {tab === "leads" && <LeadsTab />}
+          {tab === "catalog" && <ProductCatalog editable />}
           {tab === "store" && <StoreTab />}
           {tab === "orders" && <OrdersTab />}
         </main>
@@ -118,6 +128,7 @@ function HomeHub({ go }: { go: (t: Tab) => void }) {
           </div>
         </div>
       </div>
+      <div className="mt-6"><UrduTranslator /></div>
     </div>
   );
 }

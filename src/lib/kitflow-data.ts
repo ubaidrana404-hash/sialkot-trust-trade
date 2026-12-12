@@ -23,14 +23,14 @@ export const leads: Lead[] = [
   { id: 8, brand: "Westside Hoops", country: "US", niche: "Teamwear", city: "Los Angeles, CA", ig: "@westsidehoops", followers: "45k", moq: "300 pcs", status: "New" },
 ];
 
-export type Product = { id: string; name: string; category: string; usd: number; moq: number; options: { label: string; usd: number }[] };
+export type Product = { id: string; name: string; category: string; description: string; usd: number; moq: number; options: { label: string; usd: number }[] };
 export const products: Product[] = [
-  { id: "p1", name: "Heavyweight Oversized Hoodie", category: "Streetwear", usd: 11.5, moq: 100, options: [{ label: "280 GSM Fleece", usd: 0 }, { label: "350 GSM Fleece", usd: 1.8 }, { label: "400 GSM French Terry", usd: 2.6 }] },
-  { id: "p2", name: "Café Racer Biker Jacket", category: "Leather", usd: 68, moq: 50, options: [{ label: "1.2mm Cowhide", usd: 0 }, { label: "1.0mm Lambskin", usd: 14 }, { label: "1.4mm Buffalo", usd: 6 }] },
-  { id: "p3", name: "Seamless Training Leggings", category: "Gymwear", usd: 6.2, moq: 200, options: [{ label: "240 GSM Nylon-Spandex", usd: 0 }, { label: "280 GSM Squat-proof", usd: 0.9 }] },
-  { id: "p4", name: "Pro Boxing Gloves 12oz", category: "Combat", usd: 14.8, moq: 100, options: [{ label: "1.2mm Cowhide", usd: 0 }, { label: "PU Synthetic", usd: -4.5 }] },
-  { id: "p5", name: "Sublimated Football Kit", category: "Teamwear", usd: 9.4, moq: 150, options: [{ label: "140 GSM Interlock", usd: 0 }, { label: "160 GSM Birdseye Mesh", usd: 0.7 }] },
-  { id: "p6", name: "Pump Cover Tee", category: "Gymwear", usd: 4.9, moq: 200, options: [{ label: "220 GSM Cotton", usd: 0 }, { label: "280 GSM Acid Wash", usd: 1.4 }] },
+  { id: "p1", name: "Heavyweight Oversized Hoodie", category: "Streetwear", description: "Brushed fleece with reinforced seams and a clean, premium oversized fit.\nCustom colors, labels, and export-ready packing available.", usd: 11.5, moq: 100, options: [{ label: "280 GSM Fleece", usd: 0 }, { label: "350 GSM Fleece", usd: 1.8 }, { label: "400 GSM French Terry", usd: 2.6 }] },
+  { id: "p2", name: "Café Racer Biker Jacket", category: "Leather", description: "Hand-finished Sialkot leather with a durable lining and classic racer profile.\nCustom hardware, sizing, and private-label details available.", usd: 68, moq: 50, options: [{ label: "1.2mm Cowhide", usd: 0 }, { label: "1.0mm Lambskin", usd: 14 }, { label: "1.4mm Buffalo", usd: 6 }] },
+  { id: "p3", name: "Seamless Training Leggings", category: "Gymwear", description: "Stretch nylon-spandex construction for supportive, sweat-ready training.\nSquat-proof options with custom colors and branded trims.", usd: 6.2, moq: 200, options: [{ label: "240 GSM Nylon-Spandex", usd: 0 }, { label: "280 GSM Squat-proof", usd: 0.9 }] },
+  { id: "p4", name: "Pro Boxing Gloves 12oz", category: "Combat", description: "Impact-absorbing training gloves with secure wrist support and clean finishing.\nChoose genuine leather or synthetic material for your market.", usd: 14.8, moq: 100, options: [{ label: "1.2mm Cowhide", usd: 0 }, { label: "PU Synthetic", usd: -4.5 }] },
+  { id: "p5", name: "Sublimated Football Kit", category: "Teamwear", description: "Breathable interlock teamwear with vivid, wash-fast sublimated artwork.\nMade to your club colors, sizing chart, and crest placement.", usd: 9.4, moq: 150, options: [{ label: "140 GSM Interlock", usd: 0 }, { label: "160 GSM Birdseye Mesh", usd: 0.7 }] },
+  { id: "p6", name: "Pump Cover Tee", category: "Gymwear", description: "Soft cotton training tee with a relaxed cut for gym and everyday wear.\nCustom wash, screen print, and woven-label options for your brand.", usd: 4.9, moq: 200, options: [{ label: "220 GSM Cotton", usd: 0 }, { label: "280 GSM Acid Wash", usd: 1.4 }] },
 ];
 
 export const productImages: Record<string, { src: string; alt: string; label: string; tier: string }> = {

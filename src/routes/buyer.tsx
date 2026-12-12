@@ -4,6 +4,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { MetricCard, PortalHeader, SpecProofBadge } from "@/components/portal-ui";
+import { PortalActionToolbar } from "@/components/portal-action-toolbar";
+import { ProductCatalog } from "@/components/product-catalog";
 
 export const Route = createFileRoute("/buyer")({
   head: () => ({ meta: [{ title: "Buyer Magic Link — KitFlow" }, { name: "description", content: "Global buyers sign in with a magic link." }, { property: "og:title", content: "Buyer Magic Link — KitFlow" }, { property: "og:description", content: "Passwordless buyer access." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
@@ -15,6 +17,11 @@ function Buyer() {
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950">
       <PortalHeader badge="Buyer Magic Link Portal" />
       <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:py-12">
+        <PortalActionToolbar actions={[
+          { label: "Browse product catalog", onClick: () => document.getElementById("buyer-catalog")?.scrollIntoView({ behavior: "smooth" }) },
+          { label: "Open buyer order portal", onClick: () => window.location.assign("/portal") },
+          { label: "Enter business email", onClick: () => document.getElementById("buyer-email")?.focus() },
+        ]} />
         <div className="grid gap-8 lg:grid-cols-[1.05fr_0.95fr] lg:items-center">
           <section>
             <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#FF6A00]">Global sourcing, verified</p>
@@ -44,6 +51,9 @@ function Buyer() {
               <span className="inline-flex items-center gap-1 text-xs text-slate-500 dark:text-slate-400"><BadgeCheck className="size-3.5 text-emerald-600" />Secure magic-link access</span>
             </div>
           </section>
+        </div>
+        <div id="buyer-catalog" className="mt-12 scroll-mt-24 border-t border-slate-200 pt-8 dark:border-slate-800">
+          <ProductCatalog />
         </div>
       </main>
     </div>

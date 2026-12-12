@@ -8,7 +8,9 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { CameraProof } from "@/components/camera-proof";
+import { PortalActionToolbar } from "@/components/portal-action-toolbar";
 import { MetricCard, PortalHeader, SpecProofBadge } from "@/components/portal-ui";
+import { UrduTranslator } from "@/components/urdu-translator";
 import { acceptJob, completeJob, setMachinesFree } from "@/lib/kitflow.functions";
 import { makerPortalQuery } from "@/lib/kitflow-queries";
 
@@ -42,17 +44,23 @@ function Maker() {
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950">
       <PortalHeader badge="Karigar Production Floor" />
       <main className="mx-auto max-w-5xl px-4 py-6 sm:px-6 lg:py-8">
+      <PortalActionToolbar actions={[
+        { label: "Review job sheets", icon: PackageCheck, onClick: () => document.getElementById("maker-jobs")?.scrollIntoView({ behavior: "smooth" }) },
+        { label: "Update machine availability", icon: Factory, onClick: () => document.getElementById("machine-availability")?.scrollIntoView({ behavior: "smooth" }) },
+        { label: "Speak Urdu", icon: ShieldCheck, onClick: () => document.getElementById("urdu-translator")?.scrollIntoView({ behavior: "smooth" }) },
+      ]} />
       <div className="flex flex-wrap items-end justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-[0.16em] text-[#FF6A00]">Door C · Maker workspace</p><h1 className="mt-1 flex items-center gap-2 text-2xl font-extrabold tracking-tight text-slate-950 dark:text-white"><Factory className="size-5 text-[#FF6A00]" />{data.maker.name}</h1><p className="font-urdu text-sm text-slate-500 dark:text-slate-400" dir="rtl">اگوکی روڈ، سیالکوٹ</p></div><SpecProofBadge>Verified franking · {data.maker.franking_score}/100</SpecProofBadge></div>
+      <div className="mt-5"><UrduTranslator /></div>
       <div className="mt-5 grid gap-3 sm:grid-cols-3">
         <MetricCard title="Incoming Job Sheets" value={`${data.jobs.length}`} trend="Live queue" detail="Assigned by exporters" icon={PackageCheck} />
         <MetricCard title="Daily Capacity" value={`${data.maker.capacity_per_day}`} trend={free ? "Machines available" : "Machines busy"} detail="Pieces per day" icon={Factory} />
         <MetricCard title="Franking Score" value={`${data.maker.franking_score}/100`} trend="Verified" detail="Production trust score" icon={ShieldCheck} />
       </div>
-      <label className={`mt-5 flex cursor-pointer items-center justify-between rounded-2xl border p-5 transition ${free ? "border-emerald-300 bg-emerald-50 text-emerald-950 dark:border-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-100" : "border-slate-200 bg-white text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300"}`}>
+      <label id="machine-availability" className={`mt-5 flex cursor-pointer items-center justify-between rounded-2xl border p-5 transition ${free ? "border-emerald-300 bg-emerald-50 text-emerald-950 dark:border-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-100" : "border-slate-200 bg-white text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300"}`}>
         <div><p className="text-lg font-bold">{free ? "Machines Free Today" : "Machines Busy"}</p><p className="text-sm opacity-90">Capacity: {data.maker.capacity_per_day} pcs/day</p><p className="font-urdu text-sm" dir="rtl">{free ? "آج مشینیں فارغ ہیں" : "آج مشینیں مصروف ہیں"}</p></div>
         <Switch checked={free} onCheckedChange={(v) => { setPendingFree(v); toggle.mutate({ data: { free: v } }); }} aria-label="Machines free today" className="scale-150" />
       </label>
-      <div className="mt-7 flex items-center justify-between gap-3"><h2 className="text-lg font-extrabold text-slate-950 dark:text-white">Incoming job sheets · <span className="font-urdu">نئے کام</span></h2><span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{data.jobs.length} open assignments</span></div>
+      <div id="maker-jobs" className="mt-7 flex scroll-mt-24 items-center justify-between gap-3"><h2 className="text-lg font-extrabold text-slate-950 dark:text-white">Incoming job sheets · <span className="font-urdu">نئے کام</span></h2><span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{data.jobs.length} open assignments</span></div>
       <div className="mt-3 grid gap-4 lg:grid-cols-2">
         {data.jobs.map((j) => {
           const accepted = j.status === "accepted";
