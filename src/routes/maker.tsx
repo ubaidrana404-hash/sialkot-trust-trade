@@ -79,12 +79,12 @@ function Maker() {
           <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#FF6A00]">New custom sample · Door A/B handoff</p>
           <h2 className="mt-1 text-lg font-extrabold">{incomingSheet.product} · {incomingSheet.sku}</h2>
           <p className="mt-1 text-sm text-muted-foreground">Brand: {incomingSheet.brand || "Unbranded sample"} · {incomingSheet.material} · {incomingSheet.gsm}</p>
-          <p className="mt-2 text-sm">Logo: {incomingSheet.logoPlacement} · Stitching: {incomingSheet.stitching}</p>
+          <p className="mt-2 text-sm">Logo: {incomingSheet.addLogo ? `${incomingSheet.logoPlacement}${incomingSheet.logoDataUrl ? ` · uploaded (${incomingSheet.logoSize}px)` : ""}` : "not requested"} · Stitching: {incomingSheet.stitching}</p>
           <p className="mt-1 text-sm">Body / trim / accent: {incomingSheet.primary.pantone} / {incomingSheet.trim.pantone} / {incomingSheet.accent.pantone}</p>
-          <p className="mt-1 text-sm">Sleeves: {incomingSheet.sleeveStyle} · sleeve {incomingSheet.sleeveColor.hex} · cuff {incomingSheet.cuffColor.hex}</p>
-          <p className="mt-1 text-sm">Panels: {incomingSheet.panelStyle} ({incomingSheet.panelColor.hex}) · stripes: {incomingSheet.stripeStyle} ({incomingSheet.stripeColor.hex}, {incomingSheet.stripeWidth}px)</p>
-          <p className="mt-1 text-sm">Back print: {incomingSheet.backName || "—"} / {incomingSheet.backNumber || "—"} · mockup: {incomingSheet.view} view</p>
-          {incomingSheet.logoDataUrl && <img src={incomingSheet.logoDataUrl} alt="Uploaded logo artwork in maker sheet" className="mt-3 h-16 max-w-36 object-contain" />}
+          <p className="mt-1 text-sm">Sleeves: {incomingSheet.customizeSleeves ? `${incomingSheet.sleeveStyle} · ${incomingSheet.sleeveColor.hex}` : "standard"} · collar/cuff {incomingSheet.cuffColor.hex}</p>
+          <p className="mt-1 text-sm">Panels: {incomingSheet.addPanels ? `${incomingSheet.panelStyle} (${incomingSheet.panelColor.hex})` : "off"} · stripes: {incomingSheet.addStripes ? `${incomingSheet.stripeStyle} (${incomingSheet.stripeColor.hex}, ${incomingSheet.stripeWidth === 3 ? "Thin Piping" : "Bold Stripe"})` : "off"}</p>
+          <p className="mt-1 text-sm">Back print: {incomingSheet.addBackPrint ? `${incomingSheet.backName || "—"} / ${incomingSheet.backNumber || "—"}` : "not requested"} · flat-sketch views: {incomingSheet.viewSpecs.join(" & ")} · preview: {incomingSheet.view}</p>
+          {incomingSheet.addLogo && incomingSheet.logoDataUrl && <img src={incomingSheet.logoDataUrl} alt="Uploaded logo artwork in maker sheet" className="mt-3 h-16 max-w-36 object-contain" />}
           <p className="mt-1 text-sm">Sample sizes S–XXL: {Object.values(incomingSheet.sizeBreakdown).join(" / ")} · Labor estimate: PKR {incomingSheet.laborPkr.toLocaleString()} / pc</p>
           <p className="mt-3 text-xs text-muted-foreground">Handoff preview only. Assigning this as a production job requires exporter review and factory confirmation.</p>
         </section>
@@ -141,17 +141,23 @@ function normalizeMakerSheet(value: unknown): MakerSheetSpec | null {
     logoPlacement?: unknown;
     logoDataUrl?: unknown;
     logoSize?: unknown;
+    customizeSleeves?: unknown;
     sleeveStyle?: unknown;
     sleeveColor?: unknown;
     cuffColor?: unknown;
+    addPanels?: unknown;
     panelStyle?: unknown;
     panelColor?: unknown;
+    addStripes?: unknown;
     stripeStyle?: unknown;
     stripeColor?: unknown;
     stripeWidth?: unknown;
+    addLogo?: unknown;
+    addBackPrint?: unknown;
     backName?: unknown;
     backNumber?: unknown;
     view?: unknown;
+    viewSpecs?: unknown;
     sizeBreakdown?: unknown;
     fobUsd?: unknown;
     laborPkr?: unknown;
@@ -169,7 +175,7 @@ function normalizeMakerSheet(value: unknown): MakerSheetSpec | null {
     typeof sheet.material !== "string" ||
     typeof sheet.gsm !== "string" ||
     typeof sheet.stitching !== "string" ||
-    !["Left Chest", "Center Chest", "Back Neck"].includes(String(sheet.logoPlacement)) ||
+    !["Left Chest", "Center Chest", "Sleeve", "Back", "Back Neck"].includes(String(sheet.logoPlacement)) ||
     typeof sizes !== "object" || sizes === null ||
     !["S", "M", "L", "XL", "XXL"].every((size) => Number.isInteger((sizes as Record<string, unknown>)[size])) ||
     typeof sheet.fobUsd !== "number" || !Number.isFinite(sheet.fobUsd) ||
@@ -193,20 +199,26 @@ function normalizeMakerSheet(value: unknown): MakerSheetSpec | null {
     material: sheet.material,
     gsm: sheet.gsm,
     stitching: sheet.stitching,
-    logoPlacement: sheet.logoPlacement as MakerSheetSpec["logoPlacement"],
+    logoPlacement: sheet.logoPlacement === "Back Neck" ? "Back" : sheet.logoPlacement as MakerSheetSpec["logoPlacement"],
     logoDataUrl: typeof sheet.logoDataUrl === "string" ? sheet.logoDataUrl : null,
     logoSize: typeof sheet.logoSize === "number" && Number.isFinite(sheet.logoSize) ? sheet.logoSize : 38,
-    sleeveStyle: isOneOf(sheet.sleeveStyle, ["Short", "Raglan", "Long", "Sleeveless"]) ? sheet.sleeveStyle : "Short",
+    customizeSleeves: typeof sheet.customizeSleeves === "boolean" ? sheet.customizeSleeves : false,
+    sleeveStyle: isOneOf(sheet.sleeveStyle, ["Short Sleeve", "Raglan Sleeve", "Long Sleeve", "Sleeveless"]) ? sheet.sleeveStyle : "Short Sleeve",
     sleeveColor: optionalColor(sheet.sleeveColor, primary),
     cuffColor: optionalColor(sheet.cuffColor, trim),
-    panelStyle: isOneOf(sheet.panelStyle, ["None", "Side Mesh", "Shoulder Yoke", "Chest Block"]) ? sheet.panelStyle : "None",
+    addPanels: typeof sheet.addPanels === "boolean" ? sheet.addPanels : false,
+    panelStyle: isOneOf(sheet.panelStyle, ["Side Mesh Panels", "Shoulder Yoke", "Chest Color-Block"]) ? sheet.panelStyle : "Side Mesh Panels",
     panelColor: optionalColor(sheet.panelColor, trim),
-    stripeStyle: isOneOf(sheet.stripeStyle, ["None", "Shoulder Piping", "Center Racing", "Chest Band", "Double Cuff"]) ? sheet.stripeStyle : "None",
+    addStripes: typeof sheet.addStripes === "boolean" ? sheet.addStripes : false,
+    stripeStyle: isOneOf(sheet.stripeStyle, ["Shoulder Piping", "Center Racing Stripe", "Chest Band", "Double Cuff Stripes"]) ? sheet.stripeStyle : "Shoulder Piping",
     stripeColor: optionalColor(sheet.stripeColor, accent),
     stripeWidth: typeof sheet.stripeWidth === "number" && Number.isFinite(sheet.stripeWidth) ? sheet.stripeWidth : 6,
+    addLogo: typeof sheet.addLogo === "boolean" ? sheet.addLogo : Boolean(sheet.logoDataUrl),
+    addBackPrint: typeof sheet.addBackPrint === "boolean" ? sheet.addBackPrint : Boolean(sheet.backName || sheet.backNumber),
     backName: typeof sheet.backName === "string" ? sheet.backName : "",
     backNumber: typeof sheet.backNumber === "string" ? sheet.backNumber : "",
     view: isOneOf(sheet.view, ["Front", "Back"]) ? sheet.view : "Front",
+    viewSpecs: ["Front", "Back"],
     sizeBreakdown: sizes as Record<string, number>,
     fobUsd: sheet.fobUsd,
     laborPkr: sheet.laborPkr,

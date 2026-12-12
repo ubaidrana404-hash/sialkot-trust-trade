@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
 
 type MaterialOption = {
   label: string;
@@ -36,27 +37,33 @@ export type MakerSheetSpec = {
   logoPlacement: (typeof logoPlacements)[number];
   logoDataUrl: string | null;
   logoSize: number;
+  customizeSleeves: boolean;
   sleeveStyle: SleeveStyle;
   sleeveColor: ColorSpec;
   cuffColor: ColorSpec;
+  addPanels: boolean;
   panelStyle: PanelStyle;
   panelColor: ColorSpec;
+  addStripes: boolean;
   stripeStyle: StripeStyle;
   stripeColor: ColorSpec;
   stripeWidth: number;
+  addLogo: boolean;
+  addBackPrint: boolean;
   backName: string;
   backNumber: string;
   view: GarmentView;
+  viewSpecs: ["Front", "Back"];
   sizeBreakdown: Record<string, number>;
   fobUsd: number;
   laborPkr: number;
 };
 
-type SleeveStyle = "Short" | "Raglan" | "Long" | "Sleeveless";
-type PanelStyle = "None" | "Side Mesh" | "Shoulder Yoke" | "Chest Block";
-type StripeStyle = "None" | "Shoulder Piping" | "Center Racing" | "Chest Band" | "Double Cuff";
+type SleeveStyle = "Short Sleeve" | "Raglan Sleeve" | "Long Sleeve" | "Sleeveless";
+type PanelStyle = "Side Mesh Panels" | "Shoulder Yoke" | "Chest Color-Block";
+type StripeStyle = "Shoulder Piping" | "Center Racing Stripe" | "Chest Band" | "Double Cuff Stripes";
 type GarmentView = "Front" | "Back";
-type Zone = "Body" | "Sleeves" | "Panels" | "Stripes" | "Collar" | "Logo";
+type Zone = "Body" | "Sleeves" | "Panels" | "Stripes" | "Collar" | "Logo" | "Back Print";
 
 const garments: [Garment, ...Garment[]] = [
   {
@@ -71,8 +78,8 @@ const garments: [Garment, ...Garment[]] = [
   },
   {
     id: "hoodie",
-    name: "Heavyweight Hoodie",
-    shortName: "Hoodie",
+    name: "Pullover Hoodie",
+    shortName: "Pullover hoodie",
     materials: [
       { label: "280 GSM Cotton Fleece", gsm: "280 GSM", fobUsd: 11.5, laborPkr: 680, stitch: "5-thread overlock · coverstitch hems" },
       { label: "350 GSM Cotton Fleece", gsm: "350 GSM", fobUsd: 13.3, laborPkr: 740, stitch: "5-thread overlock · coverstitch hems" },
@@ -90,13 +97,13 @@ const garments: [Garment, ...Garment[]] = [
     ],
   },
   {
-    id: "leather",
-    name: "Leather Jacket",
-    shortName: "Leather jacket",
+    id: "track",
+    name: "Track Jacket",
+    shortName: "Track jacket",
     materials: [
-      { label: "1.2 mm Full-Grain Cowhide", gsm: "N/A · 1.2 mm", fobUsd: 68, laborPkr: 4200, stitch: "Lockstitch · bonded nylon thread" },
-      { label: "1.4 mm Cowhide", gsm: "N/A · 1.4 mm", fobUsd: 74, laborPkr: 4600, stitch: "Lockstitch · bonded nylon thread" },
-      { label: "1.0 mm Soft Cowhide", gsm: "N/A · 1.0 mm", fobUsd: 62, laborPkr: 3900, stitch: "Lockstitch · bonded nylon thread" },
+      { label: "220 GSM Polyester Tricot", gsm: "220 GSM", fobUsd: 12.4, laborPkr: 720, stitch: "4-needle overlock · coverstitched seams" },
+      { label: "260 GSM Interlock Knit", gsm: "260 GSM", fobUsd: 13.8, laborPkr: 780, stitch: "4-needle overlock · coverstitched seams" },
+      { label: "280 GSM Recycled Poly", gsm: "280 GSM", fobUsd: 14.6, laborPkr: 820, stitch: "4-needle overlock · coverstitched seams" },
     ],
   },
 ];
@@ -111,10 +118,10 @@ const colorChoices = [
   { name: "Gold", hex: "#F4B400", pantone: "1235 C" },
   { name: "Navy", hex: "#14213D", pantone: "289 C" },
 ];
-const logoPlacements = ["Left Chest", "Center Chest", "Back Neck"] as const;
-const sleeveStyles: SleeveStyle[] = ["Short", "Raglan", "Long", "Sleeveless"];
-const panelStyles: PanelStyle[] = ["None", "Side Mesh", "Shoulder Yoke", "Chest Block"];
-const stripeStyles: StripeStyle[] = ["None", "Shoulder Piping", "Center Racing", "Chest Band", "Double Cuff"];
+const logoPlacements = ["Left Chest", "Center Chest", "Sleeve", "Back"] as const;
+const sleeveStyles: SleeveStyle[] = ["Short Sleeve", "Raglan Sleeve", "Long Sleeve", "Sleeveless"];
+const panelStyles: PanelStyle[] = ["Side Mesh Panels", "Shoulder Yoke", "Chest Color-Block"];
+const stripeStyles: StripeStyle[] = ["Shoulder Piping", "Center Racing Stripe", "Chest Band", "Double Cuff Stripes"];
 const sizeBreakdown = { S: 2, M: 4, L: 5, XL: 5, XXL: 2 };
 
 function getColorSpec(hex: string): ColorSpec {
@@ -142,7 +149,6 @@ function ProductMockup({
   garment,
   primary,
   trim,
-  accent,
   sleeveColor,
   cuffColor,
   panelColor,
@@ -151,6 +157,10 @@ function ProductMockup({
   panelStyle,
   stripeStyle,
   stripeWidth,
+  addPanels,
+  addStripes,
+  addLogo,
+  addBackPrint,
   gsm,
   brand,
   placement,
@@ -165,7 +175,6 @@ function ProductMockup({
   garment: Garment;
   primary: string;
   trim: string;
-  accent: string;
   sleeveColor: string;
   cuffColor: string;
   panelColor: string;
@@ -174,6 +183,10 @@ function ProductMockup({
   panelStyle: PanelStyle;
   stripeStyle: StripeStyle;
   stripeWidth: number;
+  addPanels: boolean;
+  addStripes: boolean;
+  addLogo: boolean;
+  addBackPrint: boolean;
   gsm: string;
   brand: string;
   placement: (typeof logoPlacements)[number];
@@ -186,28 +199,22 @@ function ProductMockup({
   onZoneSelect: (zone: Zone) => void;
 }) {
   const isHoodie = garment.id === "hoodie";
-  const isJacket = garment.id === "leather";
+  const isJacket = garment.id === "track";
   const isBack = view === "Back";
-  const jacket = isJacket;
-  const longSleeves = sleeveStyle === "Long";
-  const sleeveY = longSleeves ? 187 : 141;
-  const leftSleeve = sleeveStyle === "Sleeveless"
-    ? "M107 67 83 77 57 113 73 135 94 118 105 102Z"
-    : `M107 66 81 77 45 112 67 137 92 116 100 ${sleeveY} 121 ${sleeveY + 5} 119 95Z`;
-  const rightSleeve = sleeveStyle === "Sleeveless"
-    ? "M193 67 217 77 243 113 227 135 206 118 195 102Z"
-    : `M193 66 219 77 255 112 233 137 208 116 200 ${sleeveY} 179 ${sleeveY + 5} 181 95Z`;
-  const logoPosition = isBack
-    ? { x: 150, y: 103, anchor: "middle" as const }
-    : placement === "Left Chest"
-      ? { x: 117, y: 144, anchor: "middle" as const }
-      : placement === "Back Neck"
-        ? { x: 150, y: 103, anchor: "middle" as const }
-        : { x: 150, y: 145, anchor: "middle" as const };
+  const isLong = sleeveStyle === "Long Sleeve";
+  const isSleeveless = sleeveStyle === "Sleeveless";
+  const sleeveEnd = isLong ? 201 : 145;
+  const logoPosition = placement === "Sleeve"
+    ? { x: 74, y: 118 }
+    : placement === "Back" || (isBack && placement !== "Left Chest")
+      ? { x: 150, y: 112 }
+      : placement === "Left Chest"
+        ? { x: 126, y: 137 }
+        : { x: 150, y: 139 };
   const zoneProps = (zone: Zone) => ({
     role: "button" as const,
     tabIndex: 0,
-    "aria-label": `Select ${zone} zone`,
+    "aria-label": `Select ${zone === "Collar" ? "collar and cuffs" : zone} zone`,
     onClick: () => onZoneSelect(zone),
     onKeyDown: (event: KeyboardEvent<SVGElement>) => {
       if (event.key === "Enter" || event.key === " ") {
@@ -215,82 +222,70 @@ function ProductMockup({
         onZoneSelect(zone);
       }
     },
-    className: `cursor-pointer transition-[filter,stroke] focus-visible:outline-none ${activeZone === zone ? "drop-shadow-[0_0_4px_rgba(255,106,0,0.9)]" : "hover:brightness-110"}`,
+    className: `cursor-pointer focus-visible:outline-none ${activeZone === zone ? "drop-shadow-[0_0_2px_#FF6A00]" : "hover:brightness-95"}`,
   });
-  const torso = "M107 63 126 55h48l19 8 19 14-7 34 8 132q-63 18-126 0l8-132-7-34z";
-  const panelHighlight = panelColor;
+  const torso = "M111 62 128 55h44l17 7 19 15-8 39 8 123q-58 15-116 0l8-123-8-39z";
+  const seam = "#1E293B";
+  const outline = (zone: Zone) => activeZone === zone ? "#FF6A00" : seam;
+  const sleevePaths = [
+    `M111 64 87 73 49 108 68 130 91 113 101 ${sleeveEnd} 123 ${sleeveEnd + 5} 121 97Z`,
+    `M189 64 213 73 251 108 232 130 209 113 199 ${sleeveEnd} 177 ${sleeveEnd + 5} 179 97Z`,
+  ];
 
   return (
-    <div className="relative mx-auto w-full max-w-[380px] rounded-2xl bg-slate-100 p-3 dark:bg-slate-800 sm:p-4">
-      <Badge className="absolute right-3 top-3 z-10 border border-emerald-200 bg-white/95 text-emerald-800 shadow-sm hover:bg-white dark:bg-slate-950 dark:text-emerald-300">
-        SpecProof™ · {gsm}
-      </Badge>
-      <svg viewBox="0 0 300 320" role="img" aria-label={`${garment.name} ${view.toLowerCase()} view garment mockup`} className="h-auto w-full drop-shadow-xl">
+    <div className="mx-auto w-full max-w-[420px] border border-slate-200 bg-white p-3 sm:p-4">
+      <div className="mb-2 flex items-center justify-between text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-500">
+        <span>Technical flat · {view} view</span>
+        <span>{gsm} · SpecProof™</span>
+      </div>
+      <svg viewBox="0 0 300 320" role="img" aria-label={`${garment.name} ${view.toLowerCase()} technical flat sketch`} className="h-auto w-full">
         <defs>
-          <linearGradient id={`fabric-${garment.id}`} x1="0" x2="1" y1="0" y2="1">
-            <stop offset="0" stopColor="#ffffff" stopOpacity=".28" />
-            <stop offset=".48" stopColor="#000000" stopOpacity="0" />
-            <stop offset="1" stopColor="#000000" stopOpacity=".24" />
-          </linearGradient>
-          <linearGradient id={`sleeve-shade-${garment.id}`} x1="0" x2="1" y1="0" y2="0">
-            <stop offset="0" stopColor="#000000" stopOpacity=".18" />
-            <stop offset=".5" stopColor="#ffffff" stopOpacity=".08" />
-            <stop offset="1" stopColor="#000000" stopOpacity=".22" />
-          </linearGradient>
-          <pattern id={`fabric-grain-${garment.id}`} width="5" height="5" patternUnits="userSpaceOnUse">
-            <path d="M0 5 5 0" stroke="#fff" strokeOpacity=".12" strokeWidth=".6" />
+          <pattern id={`tech-grid-${garment.id}`} width="10" height="10" patternUnits="userSpaceOnUse">
+            <path d="M10 0H0V10" fill="none" stroke="#E2E8F0" strokeWidth=".45" />
           </pattern>
         </defs>
-        <ellipse cx="150" cy="271" rx="76" ry="8" fill="#0f172a" opacity=".12" />
-        {isHoodie && <path d="M119 57q1-34 31-37 29 2 31 37l-8 22h-46z" fill={trim} stroke="#14213d" strokeOpacity=".6" strokeWidth="2" {...zoneProps("Collar")} />}
-        {isJacket && !isBack && <path d="m117 55 33 33 33-33-15-9h-36z" fill={trim} stroke="#14213d" strokeOpacity=".5" strokeWidth="2" {...zoneProps("Collar")} />}
-        {sleeveStyle !== "Sleeveless" && (
+        <rect width="300" height="320" fill="#fff" />
+        <rect width="300" height="320" fill={`url(#tech-grid-${garment.id})`} />
+        {isHoodie && <g {...zoneProps("Collar")}><path d="M119 62 119 44q2-24 31-27 29 3 31 27v18l-12 9h-38z" fill={trim} stroke={outline("Collar")} strokeWidth="2" /><path d="M130 32q20-10 40 0l-4 30h-32z" fill="#fff" stroke={seam} strokeWidth="1.5" /></g>}
+        {!isSleeveless && (
           <g {...zoneProps("Sleeves")}>
-            <path d={leftSleeve} fill={sleeveColor} stroke={activeZone === "Sleeves" ? "#FF6A00" : "#182238"} strokeOpacity=".8" strokeWidth={activeZone === "Sleeves" ? "4" : "2.5"} />
-            <path d={rightSleeve} fill={sleeveColor} stroke={activeZone === "Sleeves" ? "#FF6A00" : "#182238"} strokeOpacity=".8" strokeWidth={activeZone === "Sleeves" ? "4" : "2.5"} />
-            <path d={`M45 ${longSleeves ? "176" : "131"}q12 6 24 0m162 0q12 6 24 0`} fill="none" stroke={cuffColor} strokeWidth={longSleeves ? "8" : "5"} />
-            <path d={`M48 ${longSleeves ? "178" : "132"}q10 4 18 0m166 0q10 4 18 0`} fill="none" stroke="#fff" strokeOpacity=".55" strokeWidth="1" strokeDasharray="2 2" />
-            {sleeveStyle === "Raglan" && <path d="M83 79 113 105m104-26-30 26" fill="none" stroke={trim} strokeWidth="2" />}
-            <path d={leftSleeve} fill={`url(#sleeve-shade-${garment.id})`} pointerEvents="none" />
-            <path d={rightSleeve} fill={`url(#sleeve-shade-${garment.id})`} pointerEvents="none" />
+            {sleevePaths.map((path, index) => <path key={index} d={path} fill={sleeveColor} stroke={outline("Sleeves")} strokeWidth={activeZone === "Sleeves" ? "3" : "2"} />)}
+            <path d={`M49 ${sleeveEnd - 8}q10 5 19 0l3 13q-11 5-22 0zm160 0q10 5 19 0l-3 13q-11 5-22 0z`} fill={cuffColor} stroke={outline("Collar")} strokeWidth="1.5" {...zoneProps("Collar")} />
+            <path d={`M54 ${sleeveEnd - 3}q7 3 13 0m148 0q7 3 13 0`} fill="none" stroke={seam} strokeWidth="1" strokeDasharray="2 2" pointerEvents="none" />
           </g>
         )}
-        <path d={torso} fill={primary} stroke={activeZone === "Body" ? "#FF6A00" : "#14213d"} strokeOpacity=".8" strokeWidth={activeZone === "Body" ? "4" : "2.7"} {...zoneProps("Body")} />
-        <path d={torso} fill={`url(#fabric-${garment.id})`} pointerEvents="none" />
-        <path d={torso} fill={`url(#fabric-grain-${garment.id})`} pointerEvents="none" opacity={isJacket ? ".38" : ".22"} />
-        {panelStyle === "Side Mesh" && <g {...zoneProps("Panels")}><path d="m101 111 15 8-7 101-16 5zM199 111l-15 8 7 101 16 5z" fill={panelHighlight} stroke={activeZone === "Panels" ? "#FF6A00" : "#182238"} strokeWidth={activeZone === "Panels" ? "3" : "1"} opacity=".92" /><path d="m101 122 9 2m-10 12 9 2m-10 12 9 2m-10 12 9 2m-10 12 9 2m-10 12 9 2m108-70-9 2m10 12-9 2m10 12-9 2m10 12-9 2m10 12-9 2m10 12-9 2" stroke="#fff" strokeOpacity=".5" strokeWidth="1" /></g>}
-        {panelStyle === "Shoulder Yoke" && <path d="m110 67 40 28 40-28-15-9h-50z" fill={panelHighlight} stroke={activeZone === "Panels" ? "#FF6A00" : "#182238"} strokeWidth={activeZone === "Panels" ? "3" : "1"} opacity=".94" {...zoneProps("Panels")} />}
-        {panelStyle === "Chest Block" && <path d="M111 116q39 9 78 0v42q-39 9-78 0z" fill={panelHighlight} stroke={activeZone === "Panels" ? "#FF6A00" : "#182238"} strokeWidth={activeZone === "Panels" ? "3" : "1"} opacity=".94" {...zoneProps("Panels")} />}
-        {stripeStyle === "Shoulder Piping" && <path d="M83 79 112 101m105-22-29 22" fill="none" stroke={activeZone === "Stripes" ? "#FF6A00" : stripeColor} strokeWidth={stripeWidth} strokeLinecap="round" {...zoneProps("Stripes")} />}
-        {stripeStyle === "Center Racing" && <g {...zoneProps("Stripes")}><path d="M143 94v148m14-148v148" fill="none" stroke={activeZone === "Stripes" ? "#FF6A00" : stripeColor} strokeWidth={stripeWidth} opacity=".9" /></g>}
-        {stripeStyle === "Chest Band" && <path d={`M108 ${139 - stripeWidth / 2}q42 10 84 0v${stripeWidth}q-42 10-84 0z`} fill={activeZone === "Stripes" ? "#FF6A00" : stripeColor} {...zoneProps("Stripes")} />}
-        {stripeStyle === "Double Cuff" && <g {...zoneProps("Stripes")}><path d={`M45 ${longSleeves ? "165" : "124"}q12 6 24 0m162 0q12 6 24 0M45 ${longSleeves ? "174" : "132"}q12 6 24 0m162 0q12 6 24 0`} fill="none" stroke={activeZone === "Stripes" ? "#FF6A00" : stripeColor} strokeWidth={Math.max(2, stripeWidth / 2)} /></g>}
-        {jacket && !isBack && <g pointerEvents="none"><path d="M150 89v152m-51-115-5 87m107-87 5 87" fill="none" stroke={trim} strokeWidth="2" strokeDasharray="3 2" /><path d="m117 56 33 33 33-33m-49 14 16 19m33-19-16 19" fill="none" stroke={trim} strokeWidth="4" /><path d="M154 103v129" stroke={accent} strokeWidth="2" /><circle cx="156" cy="127" r="1.6" fill={trim} /><circle cx="156" cy="152" r="1.6" fill={trim} /><circle cx="156" cy="177" r="1.6" fill={trim} /></g>}
-        {jacket && isBack && <g pointerEvents="none"><path d="M150 64v180m-38-164q38 25 76 0M97 121l-4 94m110-94 4 94" fill="none" stroke={trim} strokeWidth="2" strokeDasharray="3 2" /><path d="M108 218q42 14 84 0" fill="none" stroke={trim} strokeWidth="3" /></g>}
-        {!jacket && !isBack && <path d="M125 58q25 22 50 0" fill="none" stroke={trim} strokeWidth="5" {...zoneProps("Collar")} />}
-        {isHoodie && <g pointerEvents="none"><path d="M135 65v27m30-27v27" stroke={trim} strokeWidth="2" /><path d="M123 212q27-12 54 0l-5 27q-22-6-44 0z" fill="none" stroke={trim} strokeWidth="2" /><path d="M127 215q23-9 46 0" fill="none" stroke="#fff" strokeOpacity=".5" strokeDasharray="2 2" /></g>}
-        <path d="M108 71 91 103m101-32 17 32M99 223q51 12 102 0M92 235q58 15 116 0" fill="none" stroke="#fff" strokeOpacity=".55" strokeWidth="1.2" strokeDasharray="2 2" pointerEvents="none" />
-        {garment.id === "compression" && <path d="M112 108q-6 55 0 111m76-111q6 55 0 111M126 241q24 8 48 0" fill="none" stroke={trim} strokeOpacity=".8" strokeWidth="1.5" strokeDasharray="2 2" pointerEvents="none" />}
-        {garment.id === "football" && <path d="M126 69q24 16 48 0M119 111v92m62-92v92" fill="none" stroke={trim} strokeOpacity=".45" strokeWidth="1" strokeDasharray="2 3" pointerEvents="none" />}
-        <g {...zoneProps("Collar")}>
-          {isBack
-            ? <path d="M128 62q22 20 44 0l-4 12q-18 12-36 0z" fill={trim} stroke="#26334a" strokeOpacity=".45" strokeWidth="1.5" />
-            : <path d="M129 62q21 19 42 0l-6 12q-15 8-30 0z" fill={trim} stroke="#26334a" strokeOpacity=".45" strokeWidth="1.5" />}
+        {!isSleeveless && sleeveStyle === "Raglan Sleeve" && <path d="M76 84 112 104m112-20-36 20" fill="none" stroke={seam} strokeWidth="1.5" />}
+        <path d={torso} fill={primary} stroke={outline("Body")} strokeWidth={activeZone === "Body" ? "3" : "2"} {...zoneProps("Body")} />
+        {isJacket && <g {...zoneProps("Collar")}><path d="M126 57 150 84 174 57l-14-7h-20z" fill={trim} stroke={outline("Collar")} strokeWidth="2" /></g>}
+        {!isHoodie && !isJacket && <g {...zoneProps("Collar")}><path d="M131 58q19 15 38 0l-5 13q-14 8-28 0z" fill={trim} stroke={outline("Collar")} strokeWidth="1.5" /></g>}
+        {addPanels && panelStyle === "Side Mesh Panels" && <g {...zoneProps("Panels")}><path d="m105 112 13 5-7 99-13 3zM195 112l-13 5 7 99 13 3z" fill={panelColor} stroke={outline("Panels")} strokeWidth="1.5" /><path d="m103 125 9 2m-10 12 9 2m-10 12 9 2m-10 12 9 2m102-42-9 2m10 12-9 2m10 12-9 2m10 12-9 2" fill="none" stroke={seam} strokeWidth="1" strokeDasharray="2 2" /></g>}
+        {addPanels && panelStyle === "Shoulder Yoke" && <path d="m112 68 38 29 38-29-16-9h-44z" fill={panelColor} stroke={outline("Panels")} strokeWidth="1.5" {...zoneProps("Panels")} />}
+        {addPanels && panelStyle === "Chest Color-Block" && <path d="M112 116q38 8 76 0v40q-38 8-76 0z" fill={panelColor} stroke={outline("Panels")} strokeWidth="1.5" {...zoneProps("Panels")} />}
+        {addStripes && stripeStyle === "Shoulder Piping" && <path d="M81 82 110 102m109-20-29 20" fill="none" stroke={stripeColor} strokeWidth={stripeWidth} strokeLinecap="square" {...zoneProps("Stripes")} />}
+        {addStripes && stripeStyle === "Center Racing Stripe" && <g {...zoneProps("Stripes")}><path d="M143 95v145m14-145v145" fill="none" stroke={stripeColor} strokeWidth={stripeWidth} /></g>}
+        {addStripes && stripeStyle === "Chest Band" && <path d={`M112 ${139 - stripeWidth / 2}q38 8 76 0v${stripeWidth}q-38 8-76 0z`} fill={stripeColor} stroke={outline("Stripes")} strokeWidth="1" {...zoneProps("Stripes")} />}
+        {addStripes && stripeStyle === "Double Cuff Stripes" && <g {...zoneProps("Stripes")}><path d={`M48 ${sleeveEnd - 15}q10 5 20 0m164 0q10 5 20 0M49 ${sleeveEnd - 5}q10 5 20 0m162 0q10 5 20 0`} fill="none" stroke={stripeColor} strokeWidth={stripeWidth} /></g>}
+        <g pointerEvents="none" fill="none" stroke={seam} strokeWidth="1">
+          <path d="M111 64 92 103m97-39 19 39M100 222q50 12 100 0" strokeDasharray="3 3" />
+          <path d="M112 70 98 105m90-35 14 35" strokeDasharray="1 3" />
+          <path d="M115 225q35 9 70 0" strokeDasharray="1.5 2" />
         </g>
-        {isBack ? (
-          <g pointerEvents="none" textAnchor="middle" fill={trim === "#F5F5F4" ? "#171717" : "#fff"}>
-            <text x="150" y="126" fontSize="12" fontWeight="800" letterSpacing="1.5">{backName.slice(0, 16).toUpperCase()}</text>
-            <text x="150" y="198" fontSize="58" fontWeight="900" stroke="#14213d" strokeOpacity=".18" strokeWidth="1">{backNumber.slice(0, 3)}</text>
-          </g>
-        ) : null}
-        <g {...zoneProps("Logo")}>
+        {isHoodie && <g pointerEvents="none"><path d="M135 63v31m30-31v31" fill="none" stroke={seam} strokeWidth="1.5" strokeDasharray="3 2" /><path d="M125 213q25-10 50 0l-4 19q-21-5-42 0z" fill="none" stroke={seam} strokeWidth="1.5" /></g>}
+        {isJacket && <g pointerEvents="none"><path d={isBack ? "M150 84v150" : "M150 84v150"} fill="none" stroke={seam} strokeWidth="1.5" strokeDasharray="4 2" /><path d="M154 100v128" stroke={trim} strokeWidth="2" /><circle cx="156" cy="120" r="1.5" fill={seam} /><circle cx="156" cy="147" r="1.5" fill={seam} /><circle cx="156" cy="174" r="1.5" fill={seam} /></g>}
+        {garment.id === "compression" && <path d="M117 112q-5 52 0 104m66-104q5 52 0 104M128 224q22 7 44 0" fill="none" stroke={seam} strokeWidth="1" strokeDasharray="2 3" pointerEvents="none" />}
+        {garment.id === "football" && <path d="M125 69q25 15 50 0M120 111v92m60-92v92" fill="none" stroke={seam} strokeWidth="1" strokeDasharray="2 3" pointerEvents="none" />}
+        {isBack && addBackPrint && <g {...zoneProps("Back Print")} textAnchor="middle" fill={primary.toLowerCase() === "#f5f5f4" ? "#1E293B" : "#fff"} stroke={seam}>
+          <text x="150" y="121" fontFamily="Arial, sans-serif" fontSize="11" fontWeight="800" letterSpacing="1.5">{backName.slice(0, 16).toUpperCase()}</text>
+          <text x="150" y="194" fontFamily="Arial Black, Arial, sans-serif" fontSize="58" fontWeight="900" strokeWidth="1">{backNumber.slice(0, 3)}</text>
+        </g>}
+        {addLogo && (logoDataUrl || brand.trim()) && <g {...zoneProps("Logo")}>
           {logoDataUrl
             ? <image href={logoDataUrl} x={logoPosition.x - logoSize / 2} y={logoPosition.y - logoSize / 2} width={logoSize} height={logoSize} preserveAspectRatio="xMidYMid meet" />
-            : brand.trim() && <text x={logoPosition.x} y={logoPosition.y + 3} textAnchor={logoPosition.anchor} fill={trim === "#F5F5F4" ? "#171717" : "#ffffff"} fontSize="9" fontWeight="800" letterSpacing=".7">{brand.trim().slice(0, 16).toUpperCase()}</text>}
-        </g>
-        <text x="150" y="292" textAnchor="middle" fill="#64748b" fontSize="10" fontWeight="700" letterSpacing="2">{garment.shortName.toUpperCase()} · {view.toUpperCase()} VIEW</text>
+            : <text x={logoPosition.x} y={logoPosition.y + 3} textAnchor="middle" fill={primary.toLowerCase() === "#f5f5f4" ? seam : "#fff"} fontSize="8" fontWeight="800" letterSpacing=".7">{brand.trim().slice(0, 16).toUpperCase()}</text>}
+        </g>}
+        <text x="150" y="292" textAnchor="middle" fill={seam} fontFamily="Arial, sans-serif" fontSize="9" fontWeight="700" letterSpacing="2">{garment.shortName.toUpperCase()} · {view.toUpperCase()} VIEW</text>
       </svg>
-      <p className="text-center text-[11px] font-medium text-slate-500 dark:text-slate-400">Tap a garment zone to edit it</p>
+      <p className="text-center text-[11px] font-medium text-slate-500">Tap a garment zone to edit its specification</p>
     </div>
   );
 }
@@ -334,16 +329,16 @@ function ColorControl({
 function formatSheetText(sheet: MakerSheetSpec) {
   return [
     `SIALKOT MAKER SHEET · ${sheet.sku}`,
-    `Product: ${sheet.product}`,
-    `Brand: ${sheet.brand || "Unbranded sample"} · logo placement: ${sheet.logoPlacement}`,
-    `Logo artwork: ${sheet.logoDataUrl ? `uploaded image · ${sheet.logoSize}px` : "brand text"} · custom back print: ${sheet.backName || "—"} / ${sheet.backNumber || "—"}`,
+    `Product: ${sheet.product} · flat-sketch views: ${sheet.viewSpecs.join(" and ")}`,
+    `Brand: ${sheet.brand || "Unbranded sample"} · logo: ${sheet.addLogo ? `${sheet.logoPlacement}${sheet.logoDataUrl ? ` · uploaded artwork · ${sheet.logoSize}px` : " · brand text"}` : "not requested"}`,
+    `Back name and number: ${sheet.addBackPrint ? `${sheet.backName || "—"} / ${sheet.backNumber || "—"}` : "not requested"}`,
     `Material: ${sheet.material} · Fabric GSM: ${sheet.gsm}`,
-    `Sleeves: ${sheet.sleeveStyle} · sleeve ${sheet.sleeveColor.hex} · cuff ${sheet.cuffColor.hex}`,
-    `Cut-and-sew panels: ${sheet.panelStyle} · ${sheet.panelColor.hex}`,
-    `Stripes: ${sheet.stripeStyle} · ${sheet.stripeColor.hex} · ${sheet.stripeWidth}px`,
-    `Mockup view: ${sheet.view}`,
+    `Sleeve customization: ${sheet.customizeSleeves ? `${sheet.sleeveStyle} · sleeve ${sheet.sleeveColor.hex}` : "off"} · cuff ${sheet.cuffColor.hex}`,
+    `Cut-and-sew panels: ${sheet.addPanels ? `${sheet.panelStyle} · ${sheet.panelColor.hex}` : "off"}`,
+    `Stripes / piping: ${sheet.addStripes ? `${sheet.stripeStyle} · ${sheet.stripeColor.hex} · ${sheet.stripeWidth === 3 ? "Thin Piping" : "Bold Stripe"}` : "off"}`,
+    `Flat-sketch specifications supplied for ${sheet.viewSpecs.join(" and ")}; current preview: ${sheet.view} view`,
     `Stitching: ${sheet.stitching}`,
-    `Colors: Body ${sheet.primary.hex} / approx. Pantone ${sheet.primary.pantone}; Trim ${sheet.trim.hex} / approx. Pantone ${sheet.trim.pantone}; Accent ${sheet.accent.hex} / approx. Pantone ${sheet.accent.pantone}`,
+    `Colors: Body ${sheet.primary.hex} / approx. Pantone ${sheet.primary.pantone}; Collar/cuff ${sheet.trim.hex} / approx. Pantone ${sheet.trim.pantone}`,
     `Sizes (S / M / L / XL / XXL): ${Object.values(sheet.sizeBreakdown).join(" / ")}`,
     `Estimated FOB: $${sheet.fobUsd.toFixed(2)} per pc · Karigar labor: PKR ${sheet.laborPkr.toLocaleString()} per pc`,
     "Estimate only; final pricing and production specs require factory confirmation.",
@@ -373,7 +368,7 @@ function MakerSheetCard({ sheet }: { sheet: MakerSheetSpec }) {
   };
 
   const copySummary = async () => {
-    const summary = `Sample request ${sheet.sku}: ${sheet.product}, ${sheet.material}, ${sheet.gsm}. Body ${sheet.primary.pantone}, ${sheet.sleeveStyle} sleeves, ${sheet.panelStyle} panels, ${sheet.stripeStyle} stripes. Back print ${sheet.backName || "—"} / ${sheet.backNumber || "—"}. Est. FOB $${sheet.fobUsd.toFixed(2)}/pc. Specs are indicative; please confirm final quote.`;
+    const summary = `Sample request ${sheet.sku}: ${sheet.product}, ${sheet.material}, ${sheet.gsm}. Body ${sheet.primary.pantone}; sleeves ${sheet.customizeSleeves ? sheet.sleeveStyle : "standard"}; panels ${sheet.addPanels ? sheet.panelStyle : "off"}; stripes ${sheet.addStripes ? sheet.stripeStyle : "off"}. Front and back views. Back print ${sheet.addBackPrint ? `${sheet.backName || "—"} / ${sheet.backNumber || "—"}` : "off"}. Est. FOB $${sheet.fobUsd.toFixed(2)}/pc. Specs are indicative; please confirm final quote.`;
     try {
       await navigator.clipboard.writeText(summary);
       toast.success("Buyer summary copied for WhatsApp");
@@ -390,13 +385,13 @@ function MakerSheetCard({ sheet }: { sheet: MakerSheetSpec }) {
           <div>
             <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#FF6A00]">Sialkot · SpecProof™ sample card</p>
             <h3 className="mt-1 text-xl font-extrabold">{sheet.product}</h3>
-            <p className="mt-1 text-sm text-muted-foreground">{sheet.sku} · {sheet.brand || "Unbranded sample"} · logo: {sheet.logoPlacement}{sheet.logoDataUrl ? ` · uploaded artwork (${sheet.logoSize}px)` : ""}</p>
+            <p className="mt-1 text-sm text-muted-foreground">{sheet.sku} · {sheet.brand || "Unbranded sample"} · logo: {sheet.addLogo ? `${sheet.logoPlacement}${sheet.logoDataUrl ? ` · uploaded artwork (${sheet.logoSize}px)` : ""}` : "not requested"}</p>
           </div>
           <Badge className="bg-emerald-100 text-emerald-800 hover:bg-emerald-100">Factory estimate</Badge>
         </div>
         <div className="mt-4 grid gap-3 rounded-lg bg-slate-50 p-4 text-sm dark:bg-slate-800 sm:grid-cols-2">
-          <div><p className="text-xs font-semibold uppercase text-muted-foreground">Construction details</p><p className="mt-1 font-semibold">{sheet.sleeveStyle} sleeves · {sheet.panelStyle} panels · {sheet.stripeStyle} stripes ({sheet.stripeWidth}px)</p><p className="mt-1 text-xs text-muted-foreground">Sleeve {sheet.sleeveColor.hex} · cuff {sheet.cuffColor.hex} · panel {sheet.panelColor.hex} · stripe {sheet.stripeColor.hex}</p></div>
-          <div><p className="text-xs font-semibold uppercase text-muted-foreground">Back customization · {sheet.view} view</p><p className="mt-1 font-semibold">{sheet.backName || "No back name"} · {sheet.backNumber || "No number"}</p>{sheet.logoDataUrl && <img src={sheet.logoDataUrl} alt="Uploaded logo artwork" className="mt-2 h-12 max-w-28 object-contain" />}</div>
+          <div><p className="text-xs font-semibold uppercase text-muted-foreground">Construction details</p><p className="mt-1 font-semibold">{sheet.customizeSleeves ? `${sheet.sleeveStyle} sleeves` : "Standard sleeves"} · {sheet.addPanels ? sheet.panelStyle : "No panels"} · {sheet.addStripes ? `${sheet.stripeStyle} (${sheet.stripeWidth === 3 ? "Thin Piping" : "Bold Stripe"})` : "No stripes"}</p><p className="mt-1 text-xs text-muted-foreground">Sleeve {sheet.customizeSleeves ? sheet.sleeveColor.hex : "default"} · collar/cuff {sheet.cuffColor.hex} · panel {sheet.addPanels ? sheet.panelColor.hex : "off"} · stripe {sheet.addStripes ? sheet.stripeColor.hex : "off"}</p></div>
+          <div><p className="text-xs font-semibold uppercase text-muted-foreground">Flat-sketch views</p><p className="mt-1 font-semibold">{sheet.viewSpecs.join(" & ")} · preview: {sheet.view}</p><p className="mt-1 text-xs text-muted-foreground">Back print: {sheet.addBackPrint ? `${sheet.backName || "No name"} · ${sheet.backNumber || "No number"}` : "not requested"} · logo: {sheet.addLogo ? sheet.logoPlacement : "not requested"}</p>{sheet.addLogo && sheet.logoDataUrl && <img src={sheet.logoDataUrl} alt="Uploaded logo artwork" className="mt-2 h-12 max-w-28 object-contain" />}</div>
         </div>
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
           <div className="space-y-3 text-sm">
@@ -405,7 +400,7 @@ function MakerSheetCard({ sheet }: { sheet: MakerSheetSpec }) {
             <div>
               <p className="text-xs font-semibold uppercase text-muted-foreground">Color references · closest Pantone</p>
               <div className="mt-1 flex flex-wrap gap-2">
-                {[["Body", sheet.primary], ["Trim", sheet.trim], ["Accent", sheet.accent]].map(([label, color]) => {
+                {[["Body", sheet.primary], ["Collar / cuff", sheet.trim]].map(([label, color]) => {
                   const colorSpec = color as ColorSpec;
                   return <span key={label as string} className="inline-flex items-center gap-1.5 rounded-full border px-2 py-1 text-xs"><i className="size-3 rounded-full border" style={{ backgroundColor: colorSpec.hex }} />{label as string}: {colorSpec.pantone}</span>;
                 })}
@@ -436,7 +431,7 @@ function MakerSheetCard({ sheet }: { sheet: MakerSheetSpec }) {
   );
 }
 
-export function ProductCustomizer() {
+export function ProductCustomizer({ submitLabel = "Generate Maker Sheet & Buyer Quote" }: { submitLabel?: string }) {
   const [garmentId, setGarmentId] = useState(garments[0].id);
   const garment = garments.find((item) => item.id === garmentId) ?? garments[0];
   const [materialIndex, setMaterialIndex] = useState(0);
@@ -448,10 +443,15 @@ export function ProductCustomizer() {
   const [cuffColor, setCuffColor] = useState("#F5F5F4");
   const [panelColor, setPanelColor] = useState("#14213D");
   const [stripeColor, setStripeColor] = useState("#FF6A00");
-  const [sleeveStyle, setSleeveStyle] = useState<SleeveStyle>("Short");
-  const [panelStyle, setPanelStyle] = useState<PanelStyle>("None");
-  const [stripeStyle, setStripeStyle] = useState<StripeStyle>("None");
-  const [stripeWidth, setStripeWidth] = useState(6);
+  const [customizeSleeves, setCustomizeSleeves] = useState(false);
+  const [addPanels, setAddPanels] = useState(false);
+  const [addStripes, setAddStripes] = useState(false);
+  const [addLogo, setAddLogo] = useState(false);
+  const [addBackPrint, setAddBackPrint] = useState(false);
+  const [sleeveStyle, setSleeveStyle] = useState<SleeveStyle>("Short Sleeve");
+  const [panelStyle, setPanelStyle] = useState<PanelStyle>("Side Mesh Panels");
+  const [stripeStyle, setStripeStyle] = useState<StripeStyle>("Shoulder Piping");
+  const [stripeWidth, setStripeWidth] = useState(3);
   const [placement, setPlacement] = useState<(typeof logoPlacements)[number]>("Left Chest");
   const [brand, setBrand] = useState("APEX");
   const [logoDataUrl, setLogoDataUrl] = useState<string | null>(null);
@@ -464,7 +464,7 @@ export function ProductCustomizer() {
 
   const updateZone = (zone: Zone) => {
     setActiveZone(zone);
-    const editor = document.getElementById(`editor-${zone.toLowerCase()}`);
+    const editor = document.getElementById(`editor-${zone === "Back Print" ? "backprint" : zone.toLowerCase()}`);
     if (editor && typeof editor.scrollIntoView === "function") {
       editor.scrollIntoView({ behavior: "smooth", block: "nearest" });
     }
@@ -491,8 +491,8 @@ export function ProductCustomizer() {
   );
   const uploadLogo = (file: File | undefined) => {
     if (!file) return;
-    if (!["image/png", "image/jpeg", "image/gif", "image/webp"].includes(file.type)) {
-      toast.error("Choose a PNG, JPEG, GIF, or WebP image for the logo.");
+    if (!["image/png", "image/jpeg", "image/svg+xml"].includes(file.type)) {
+      toast.error("Choose a PNG, SVG, or JPG image for the logo.");
       return;
     }
     if (file.size > 2 * 1024 * 1024) {
@@ -522,7 +522,7 @@ export function ProductCustomizer() {
       product: garment.name,
       brand: brand.trim(),
       primary: getColorSpec(primary),
-      trim: getColorSpec(trim),
+      trim: getColorSpec(cuffColor),
       accent: getColorSpec(accent),
       material: material.label,
       gsm: material.gsm,
@@ -530,17 +530,23 @@ export function ProductCustomizer() {
       logoPlacement: placement,
       logoDataUrl,
       logoSize,
+      customizeSleeves,
       sleeveStyle,
       sleeveColor: getColorSpec(sleeveColor),
       cuffColor: getColorSpec(cuffColor),
+      addPanels,
       panelStyle,
       panelColor: getColorSpec(panelColor),
+      addStripes,
       stripeStyle,
       stripeColor: getColorSpec(stripeColor),
       stripeWidth,
+      addLogo,
+      addBackPrint,
       backName: backName.trim(),
       backNumber: backNumber.trim(),
       view,
+      viewSpecs: ["Front", "Back"],
       sizeBreakdown,
       fobUsd: material.fobUsd,
       laborPkr: material.laborPkr,
@@ -551,9 +557,9 @@ export function ProductCustomizer() {
   return (
     <section className="mt-6" aria-labelledby="product-customizer-title">
       <div className="mb-4">
-        <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#FF6A00]">Live sample studio</p>
-        <h2 id="product-customizer-title" className="mt-1 text-2xl font-extrabold tracking-tight text-slate-950 dark:text-white">Live Product Customizer & Maker Sheet</h2>
-        <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">Build a detailed front-and-back sample, align construction specs, and share a complete maker sheet.</p>
+        <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#FF6A00]">CorelDRAW tech-pack studio</p>
+        <h2 id="product-customizer-title" className="mt-1 text-2xl font-extrabold tracking-tight text-slate-950 dark:text-white">CorelDRAW Tech-Pack Vector Customizer</h2>
+        <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">Build a clean front-and-back flat sketch, then share the complete construction and color specifications.</p>
       </div>
       <div className="grid gap-5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900 lg:grid-cols-[minmax(0,1.1fr)_minmax(300px,0.9fr)] lg:p-6">
         <div className="grid content-start gap-3 sm:grid-cols-2">
@@ -569,38 +575,58 @@ export function ProductCustomizer() {
             <ColorControl label="Primary body color" value={primary} onChange={(value) => { setPrimary(value); setActiveZone("Body"); setSheet(null); }} />
           </fieldset>
           <fieldset id="editor-collar" className={editorClass("Collar")} onFocus={() => setActiveZone("Collar")}>
-            <legend className="px-1 text-sm font-semibold">Collar & trim</legend>
-            <ColorControl label="Trim / collar color" value={trim} onChange={(value) => { setTrim(value); setActiveZone("Collar"); setSheet(null); }} />
+            <legend className="px-1 text-sm font-semibold">Collar / cuff color</legend>
+            <ColorControl label="Collar and cuff color" value={cuffColor} onChange={(value) => { setTrim(value); setCuffColor(value); setActiveZone("Collar"); setSheet(null); }} />
           </fieldset>
-          <fieldset id="editor-sleeves" className={`${editorClass("Sleeves")} sm:col-span-2`}>
-            <legend className="px-1 text-sm font-semibold">Sleeves</legend>
-            <div className="space-y-3">
-              {renderChoices(sleeveStyles, sleeveStyle, setSleeveStyle, "Sleeves")}
-              <div className="grid gap-3 sm:grid-cols-2">
+          <div className="space-y-3 sm:col-span-2">
+            <fieldset id="editor-sleeves" className={`${editorClass("Sleeves")} space-y-3`}>
+              <legend className="px-1 text-sm font-semibold">Sleeve options</legend>
+              <label className="flex items-center justify-between gap-3 text-sm font-semibold">Customize Sleeves<Switch checked={customizeSleeves} onCheckedChange={(checked) => { setCustomizeSleeves(checked); setSheet(null); }} aria-label="Customize Sleeves" /></label>
+              {customizeSleeves && <div className="space-y-3 border-t border-slate-200 pt-3 dark:border-slate-700">
+                <p className="text-sm font-semibold">Sleeve style</p>{renderChoices(sleeveStyles, sleeveStyle, setSleeveStyle, "Sleeves")}
                 <ColorControl label="Sleeve color" value={sleeveColor} onChange={(value) => { setSleeveColor(value); setActiveZone("Sleeves"); setSheet(null); }} />
-                <ColorControl label="Sleeve cuff color" value={cuffColor} onChange={(value) => { setCuffColor(value); setActiveZone("Sleeves"); setSheet(null); }} />
-              </div>
-            </div>
-          </fieldset>
-          <fieldset id="editor-panels" className={`${editorClass("Panels")} sm:col-span-2`}>
-            <legend className="px-1 text-sm font-semibold">Cut-and-sew panels</legend>
-            <div className="space-y-3">
-              {renderChoices(panelStyles, panelStyle, setPanelStyle, "Panels")}
-              <ColorControl label="Panel color" value={panelColor} onChange={(value) => { setPanelColor(value); setActiveZone("Panels"); setSheet(null); }} />
-            </div>
-          </fieldset>
-          <fieldset id="editor-stripes" className={`${editorClass("Stripes")} sm:col-span-2`}>
-            <legend className="px-1 text-sm font-semibold">Stripes</legend>
-            <div className="space-y-3">
-              {renderChoices(stripeStyles, stripeStyle, setStripeStyle, "Stripes")}
-              <div className="grid gap-3 sm:grid-cols-2">
+              </div>}
+            </fieldset>
+            <fieldset id="editor-panels" className={`${editorClass("Panels")} space-y-3`}>
+              <legend className="px-1 text-sm font-semibold">Cut-and-sew options</legend>
+              <label className="flex items-center justify-between gap-3 text-sm font-semibold">Add Cut-and-Sew Panels<Switch checked={addPanels} onCheckedChange={(checked) => { setAddPanels(checked); setSheet(null); }} aria-label="Add Cut-and-Sew Panels" /></label>
+              {addPanels && <div className="space-y-3 border-t border-slate-200 pt-3 dark:border-slate-700">
+                <p className="text-sm font-semibold">Panel layout</p>{renderChoices(panelStyles, panelStyle, setPanelStyle, "Panels")}
+                <ColorControl label="Panel color" value={panelColor} onChange={(value) => { setPanelColor(value); setActiveZone("Panels"); setSheet(null); }} />
+              </div>}
+            </fieldset>
+            <fieldset id="editor-stripes" className={`${editorClass("Stripes")} space-y-3`}>
+              <legend className="px-1 text-sm font-semibold">Stripe / piping options</legend>
+              <label className="flex items-center justify-between gap-3 text-sm font-semibold">Add Stripes / Piping<Switch checked={addStripes} onCheckedChange={(checked) => { setAddStripes(checked); setSheet(null); }} aria-label="Add Stripes / Piping" /></label>
+              {addStripes && <div className="space-y-3 border-t border-slate-200 pt-3 dark:border-slate-700">
+                <p className="text-sm font-semibold">Stripe style</p>{renderChoices(stripeStyles, stripeStyle, setStripeStyle, "Stripes")}
                 <ColorControl label="Stripe color" value={stripeColor} onChange={(value) => { setStripeColor(value); setActiveZone("Stripes"); setSheet(null); }} />
-                <label className="text-sm font-semibold">Stripe width · {stripeWidth}px
-                  <input aria-label="Stripe width" className="mt-3 block w-full accent-[#FF6A00]" type="range" min="2" max="14" step="1" value={stripeWidth} onChange={(event) => { setStripeWidth(Number(event.target.value)); setActiveZone("Stripes"); setSheet(null); }} />
-                </label>
-              </div>
+                <div className="flex flex-wrap gap-2" role="group" aria-label="Stripe width">
+                  {[["Thin Piping", 3], ["Bold Stripe", 8]].map(([label, width]) => <Button key={label} type="button" size="sm" variant={stripeWidth === width ? "default" : "outline"} aria-pressed={stripeWidth === width} onClick={() => { setStripeWidth(width); setActiveZone("Stripes"); setSheet(null); }}>{label}</Button>)}
+                </div>
+              </div>}
+            </fieldset>
+            <div id="editor-logo" className={`${editorClass("Logo")} space-y-3`}>
+              <label className="flex items-center justify-between gap-3 text-sm font-semibold">Add Brand Logo<Switch checked={addLogo} onCheckedChange={(checked) => { setAddLogo(checked); setSheet(null); }} aria-label="Add Brand Logo" /></label>
+              {addLogo && <div className="space-y-3 border-t border-slate-200 pt-3">
+                <label htmlFor="customizer-brand" className="block text-sm font-semibold">Brand name / fallback logo</label>
+                <Input id="customizer-brand" className="h-11" maxLength={24} value={brand} onChange={(event) => { setBrand(event.target.value); setActiveZone("Logo"); setSheet(null); }} placeholder="Your brand" />
+                <label htmlFor="customizer-logo-upload" className="block text-sm font-semibold">Upload Logo (PNG/SVG/JPG)</label>
+                <input id="customizer-logo-upload" className="block w-full text-sm file:mr-3 file:rounded-md file:border-0 file:bg-slate-100 file:px-3 file:py-2 file:font-semibold dark:file:bg-slate-800" type="file" accept="image/png,image/svg+xml,image/jpeg" onChange={(event) => { uploadLogo(event.currentTarget.files?.[0]); event.currentTarget.value = ""; }} />
+                {logoDataUrl && <div className="flex items-center justify-between gap-3"><img src={logoDataUrl} alt="Uploaded logo preview" className="h-12 max-w-24 object-contain" /><Button type="button" size="sm" variant="outline" onClick={() => { setLogoDataUrl(null); setSheet(null); }}>Remove logo</Button></div>}
+                <fieldset><legend className="mb-2 text-sm font-semibold">Logo placement</legend>{renderChoices(logoPlacements, placement, setPlacement, "Logo")}</fieldset>
+                <label className="block text-sm font-semibold">Logo size · {logoSize}px<input aria-label="Logo size" className="mt-2 block w-full accent-[#FF6A00]" type="range" min="20" max="72" step="2" value={logoSize} onChange={(event) => { setLogoSize(Number(event.target.value)); setActiveZone("Logo"); setSheet(null); }} /></label>
+              </div>}
             </div>
-          </fieldset>
+            <fieldset id="editor-backprint" className={`${editorClass("Back Print")} space-y-3`}>
+              <legend className="px-1 text-sm font-semibold">Back print options</legend>
+              <label className="flex items-center justify-between gap-3 text-sm font-semibold">Add Back Name & Number<Switch checked={addBackPrint} onCheckedChange={(checked) => { setAddBackPrint(checked); setSheet(null); }} aria-label="Add Back Name & Number" /></label>
+              {addBackPrint && <div className="grid gap-3 border-t border-slate-200 pt-3 sm:grid-cols-2 dark:border-slate-700">
+                <label className="text-sm font-semibold">Player / Brand Name<Input className="mt-2 h-11" maxLength={16} value={backName} onFocus={() => setActiveZone("Back Print")} onChange={(event) => { setBackName(event.target.value); setSheet(null); }} placeholder="PLAYER NAME" /></label>
+                <label className="text-sm font-semibold">Number<Input className="mt-2 h-11" maxLength={3} inputMode="numeric" value={backNumber} onFocus={() => setActiveZone("Back Print")} onChange={(event) => { setBackNumber(event.target.value.replace(/\D/g, "")); setSheet(null); }} placeholder="10" /></label>
+              </div>}
+            </fieldset>
+          </div>
           <label className="text-sm font-semibold sm:col-span-2">
             Fabric / material
             <Select value={String(materialIndex)} onValueChange={(value) => { setMaterialIndex(Number(value)); setSheet(null); }}>
@@ -608,41 +634,16 @@ export function ProductCustomizer() {
               <SelectContent>{garment.materials.map((option, index) => <SelectItem key={option.label} value={String(index)}>{option.label}</SelectItem>)}</SelectContent>
             </Select>
           </label>
-          <div id="editor-logo" className={`${editorClass("Logo")} sm:col-span-2`} onFocus={() => setActiveZone("Logo")}>
-            <label htmlFor="customizer-brand" className="text-sm font-semibold">Brand name / fallback logo</label>
-            <Input id="customizer-brand" className="mt-2 h-11" maxLength={24} value={brand} onChange={(event) => { setBrand(event.target.value); setActiveZone("Logo"); setSheet(null); }} placeholder="Your brand" />
-            <label htmlFor="customizer-logo-upload" className="mt-3 block text-sm font-semibold">Upload logo artwork</label>
-            <input id="customizer-logo-upload" className="mt-2 block w-full text-sm file:mr-3 file:rounded-md file:border-0 file:bg-slate-100 file:px-3 file:py-2 file:font-semibold dark:file:bg-slate-800" type="file" accept="image/*" onChange={(event) => { uploadLogo(event.currentTarget.files?.[0]); event.currentTarget.value = ""; }} />
-            {logoDataUrl && <div className="mt-2 flex items-center justify-between gap-3"><img src={logoDataUrl} alt="Uploaded logo preview" className="h-12 max-w-24 object-contain" /><Button type="button" size="sm" variant="outline" onClick={() => { setLogoDataUrl(null); setSheet(null); }}>Remove logo</Button></div>}
-            <label className="mt-3 block text-sm font-semibold">Logo size · {logoSize}px
-              <input aria-label="Logo size" className="mt-2 block w-full accent-[#FF6A00]" type="range" min="20" max="72" step="2" value={logoSize} onChange={(event) => { setLogoSize(Number(event.target.value)); setActiveZone("Logo"); setSheet(null); }} />
-            </label>
-            <fieldset className="mt-3">
-              <legend className="mb-2 text-sm font-semibold">Logo placement</legend>
-              {renderChoices(logoPlacements, placement, setPlacement, "Logo")}
-            </fieldset>
-          </div>
-          <fieldset id="editor-backprint" className="rounded-xl border border-slate-200 p-3 dark:border-slate-700 sm:col-span-2">
-            <legend className="px-1 text-sm font-semibold">Custom back name & number</legend>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <label className="text-sm font-semibold">Back name
-                <Input className="mt-2 h-11" maxLength={16} value={backName} onFocus={() => setActiveZone("Logo")} onChange={(event) => { setBackName(event.target.value); setSheet(null); }} placeholder="PLAYER NAME" />
-              </label>
-              <label className="text-sm font-semibold">Back number
-                <Input className="mt-2 h-11" maxLength={3} inputMode="numeric" value={backNumber} onFocus={() => setActiveZone("Logo")} onChange={(event) => { setBackNumber(event.target.value.replace(/\D/g, "")); setSheet(null); }} placeholder="10" />
-              </label>
-            </div>
-          </fieldset>
         </div>
         <div className="lg:sticky lg:top-4 lg:self-start">
           <div className="mb-3 flex justify-center gap-2" role="group" aria-label="Garment view">
             {(["Front", "Back"] as const).map((side) => <Button key={side} type="button" size="sm" variant={view === side ? "default" : "outline"} aria-pressed={view === side} onClick={() => { setView(side); setSheet(null); }}>{side} View</Button>)}
           </div>
-          <ProductMockup garment={garment} primary={primary} trim={trim} accent={accent} sleeveColor={sleeveColor} cuffColor={cuffColor} panelColor={panelColor} stripeColor={stripeColor} sleeveStyle={sleeveStyle} panelStyle={panelStyle} stripeStyle={stripeStyle} stripeWidth={stripeWidth} gsm={material.gsm} brand={brand} placement={placement} logoDataUrl={logoDataUrl} logoSize={logoSize} backName={backName} backNumber={backNumber} view={view} activeZone={activeZone} onZoneSelect={updateZone} />
+          <ProductMockup garment={garment} primary={primary} trim={trim} sleeveColor={sleeveColor} cuffColor={cuffColor} panelColor={panelColor} stripeColor={stripeColor} sleeveStyle={sleeveStyle} panelStyle={panelStyle} stripeStyle={stripeStyle} stripeWidth={stripeWidth} addPanels={addPanels} addStripes={addStripes} addLogo={addLogo} addBackPrint={addBackPrint} gsm={material.gsm} brand={brand} placement={placement} logoDataUrl={logoDataUrl} logoSize={logoSize} backName={backName} backNumber={backNumber} view={view} activeZone={activeZone} onZoneSelect={updateZone} />
         </div>
       </div>
       <div className="mt-4">
-        <Button className="h-12 w-full bg-[#FF6A00] text-base font-bold text-white hover:bg-orange-500 sm:w-auto" onClick={generate}>Generate Maker Sheet & Buyer Quote</Button>
+        <Button className="h-12 w-full bg-[#FF6A00] text-base font-bold text-white hover:bg-orange-500 sm:w-auto" onClick={generate}>{submitLabel}</Button>
       </div>
       {sheet && <MakerSheetCard sheet={sheet} />}
     </section>

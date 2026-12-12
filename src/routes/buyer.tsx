@@ -53,7 +53,7 @@ function Buyer() {
             </div>
           </section>
         </div>
-        <ProductCustomizer />
+        <ProductCustomizer submitLabel="Submit Custom Tech Pack & Request Sample" />
         <div id="buyer-catalog" className="mt-12 scroll-mt-24 border-t border-slate-200 pt-8 dark:border-slate-800">
           <ProductCatalog />
         </div>
