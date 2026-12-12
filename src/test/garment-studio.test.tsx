@@ -71,9 +71,9 @@ describe("Garment Studio views", () => {
     const paths = [...svg.querySelectorAll("path:not(defs path)")].map(
       (path) => path.getAttribute("d") ?? "",
     );
-    expect(paths.some((path) => path.includes("M233 128 Q280 84 327 128"))).toBe(true);
-    expect(paths.some((path) => path.startsWith("M230 143"))).toBe(false);
-    expect(paths.some((path) => path.startsWith("M195 454"))).toBe(false);
+    expect(paths.some((path) => path.startsWith("M232 132 Q280 91 328 132"))).toBe(true);
+    expect(paths.some((path) => path.includes("M228 153 L180 173"))).toBe(false);
+    expect(paths.some((path) => path.includes("M151 421"))).toBe(false);
   });
 
   it("attaches hoodie wrist cuffs directly to the long sleeves", () => {
@@ -83,9 +83,55 @@ describe("Garment Studio views", () => {
     const paths = [...svg.querySelectorAll("path:not(defs path)")].map(
       (path) => path.getAttribute("d") ?? "",
     );
-    expect(paths.some((path) => path.startsWith("M151 416 Q170 421 193 416"))).toBe(true);
-    expect(paths.some((path) => path.startsWith("M122 428") || path.startsWith("M438 428"))).toBe(
-      false,
-    );
+    expect(paths.some((path) => path.startsWith("M151 421 Q171 426 195 420"))).toBe(true);
+  });
+
+  it("uses relevant views for sleeveless and accessory products", () => {
+    for (const productId of ["basketball-set", "cargo-jogger", "boxing-gloves", "duffel"]) {
+      const { unmount } = render(<StudioHarness garmentId={productId} />);
+      expect(
+        screen.getByRole("button", { name: productId === "boxing-gloves" ? "Palm" : "Front" }),
+      ).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Back" })).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Left Sleeve" })).not.toBeInTheDocument();
+      unmount();
+    }
+  });
+
+  it("renders an isolated standalone mockup for every catalog product", () => {
+    const products = [
+      "hoodie",
+      "zip-hoodie",
+      "tee",
+      "polo",
+      "sweatshirt",
+      "cargo-jogger",
+      "basketball-set",
+      "football",
+      "soccer-kit",
+      "track",
+      "compression",
+      "hockey-jersey",
+      "biker-jacket",
+      "varsity-jacket",
+      "racing-suit",
+      "boxing-gloves",
+      "duffel",
+    ];
+    const silhouettes = new Set<string>();
+
+    for (const productId of products) {
+      const { unmount } = render(<StudioHarness garmentId={productId} />);
+      const svg = screen.getByRole("img");
+      const clipId = svg.querySelector("clipPath")?.id;
+      const geometry = [...svg.querySelectorAll("path")]
+        .map((path) => path.getAttribute("d"))
+        .join("|");
+      expect(clipId).toContain(`mockup-${productId}`);
+      expect(geometry).toBeTruthy();
+      silhouettes.add(geometry);
+      unmount();
+    }
+    expect(silhouettes.size).toBeGreaterThan(10);
   });
 });

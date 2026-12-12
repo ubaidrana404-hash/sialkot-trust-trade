@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import * as THREE from "three";
 import { Button } from "@/components/ui/button";
-import { GARMENT_VIEWS, type GarmentView } from "@/lib/garment-views";
+import type { GarmentView } from "@/lib/garment-views";
 import type { MakerSheetSpec } from "@/components/product-customizer";
+import { getProductViewLabel, getProductViews } from "@/lib/product-views";
 
 type LogoSpec = MakerSheetSpec["logoPlacements"][GarmentView];
 
@@ -270,13 +271,14 @@ function remapUvs(geometry: THREE.BufferGeometry) {
 }
 
 function fabricMaterial(color: string, map?: THREE.Texture) {
-  return new THREE.MeshStandardMaterial({
+  const properties: THREE.MeshStandardMaterialParameters = {
     color: map ? "#ffffff" : color,
-    map,
     roughness: 0.88,
     metalness: 0,
     side: THREE.DoubleSide,
-  });
+  };
+  if (map) properties.map = map;
+  return new THREE.MeshStandardMaterial(properties);
 }
 
 function addExtrudedPiece(
@@ -384,7 +386,15 @@ function addDecal(
 function buildGarmentModel(spec: MakerSheetSpec, scene: THREE.Scene) {
   const group = new THREE.Group();
   const longSleeves =
-    spec.garmentId === "hoodie" || spec.garmentId === "track" || spec.sleeveStyle === "Long Sleeve";
+    [
+      "hoodie",
+      "zip-hoodie",
+      "sweatshirt",
+      "track",
+      "varsity-jacket",
+      "biker-jacket",
+      "racing-suit",
+    ].includes(spec.garmentId) || spec.sleeveStyle === "Long Sleeve";
   const sleeveColor = spec.customizeSleeves ? spec.sleeveColor.hex : spec.primary.hex;
   const baseTexture = makeFabricTexture(
     spec.primary.hex,
@@ -448,6 +458,95 @@ function buildGarmentModel(spec: MakerSheetSpec, scene: THREE.Scene) {
     "",
     false,
   );
+  if (spec.garmentId === "duffel") {
+    const body = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.43, 0.43, 1.35, 40, 1, false),
+      fabricMaterial(spec.primary.hex, baseTexture),
+    );
+    body.rotation.z = Math.PI / 2;
+    body.position.set(0, -0.05, 0.05);
+    body.castShadow = true;
+    group.add(body);
+    for (const x of [-0.69, 0.69]) {
+      const end = new THREE.Mesh(
+        new THREE.CircleGeometry(0.43, 40),
+        fabricMaterial(spec.primary.hex, baseTexture),
+      );
+      end.rotation.y = x < 0 ? -Math.PI / 2 : Math.PI / 2;
+      end.position.set(x, -0.05, 0.05);
+      group.add(end);
+    }
+    for (const x of [-0.35, 0.35]) {
+      const handle = new THREE.Mesh(
+        new THREE.TorusGeometry(0.2, 0.025, 10, 28, Math.PI),
+        new THREE.MeshStandardMaterial({ color: spec.trim.hex, roughness: 0.8 }),
+      );
+      handle.rotation.x = Math.PI / 2;
+      handle.position.set(x, 0.39, 0.04);
+      group.add(handle);
+    }
+    scene.add(group);
+    return { group, textures: [baseTexture, backTexture, leftSleeveTexture, rightSleeveTexture] };
+  }
+  if (spec.garmentId === "boxing-gloves") {
+    const leather = fabricMaterial(spec.primary.hex);
+    for (const x of [-0.39, 0.39]) {
+      const fist = new THREE.Mesh(new THREE.SphereGeometry(0.39, 32, 24), leather);
+      fist.scale.set(0.83, 1.02, 0.72);
+      fist.position.set(x, 0.16, 0.03);
+      fist.castShadow = true;
+      group.add(fist);
+      const thumb = new THREE.Mesh(new THREE.SphereGeometry(0.17, 20, 16), leather);
+      thumb.scale.set(0.78, 1.15, 0.82);
+      thumb.position.set(x + (x < 0 ? 0.22 : -0.22), -0.02, 0.2);
+      group.add(thumb);
+      const cuff = new THREE.Mesh(
+        new THREE.BoxGeometry(0.43, 0.35, 0.45, 8, 4, 3),
+        fabricMaterial(spec.cuffColor.hex),
+      );
+      cuff.position.set(x, -0.43, 0.02);
+      cuff.castShadow = true;
+      group.add(cuff);
+      addSeam(group, [
+        new THREE.Vector3(x - 0.18, -0.35, 0.26),
+        new THREE.Vector3(x + 0.18, -0.35, 0.26),
+      ]);
+    }
+    if (spec.addLogo) {
+      const logo = spec.logoPlacements.Front;
+      addDecal(group, logo, spec.logoDataUrl, spec.brand, -0.39, 0.18, 0.31);
+    }
+    scene.add(group);
+    return { group, textures: [baseTexture, backTexture, leftSleeveTexture, rightSleeveTexture] };
+  }
+  if (spec.garmentId === "cargo-jogger") {
+    const pants = new THREE.Shape();
+    pants.moveTo(-0.53, 1.0);
+    pants.lineTo(0.53, 1.0);
+    pants.lineTo(0.51, 0.48);
+    pants.lineTo(0.42, -0.88);
+    pants.quadraticCurveTo(0.4, -1.02, 0.27, -1.02);
+    pants.lineTo(0.08, -1.02);
+    pants.lineTo(0, -0.05);
+    pants.lineTo(-0.08, -1.02);
+    pants.lineTo(-0.27, -1.02);
+    pants.quadraticCurveTo(-0.4, -1.02, -0.42, -0.88);
+    pants.lineTo(-0.51, 0.48);
+    pants.closePath();
+    addExtrudedPiece(group, pants, fabricMaterial(spec.primary.hex), -0.08, 0.16);
+    addFabricFace(group, pants, baseTexture, 0.09);
+    addSeam(group, [
+      new THREE.Vector3(-0.51, 0.48, 0.12),
+      new THREE.Vector3(0, 0.4, 0.12),
+      new THREE.Vector3(0.51, 0.48, 0.12),
+    ]);
+    if (spec.addLogo) {
+      const logo = spec.logoPlacements.Front;
+      addDecal(group, logo, spec.logoDataUrl, spec.brand, -0.27, 0.28, 0.13);
+    }
+    scene.add(group);
+    return { group, textures: [baseTexture, backTexture, leftSleeveTexture, rightSleeveTexture] };
+  }
   const cloth = fabricMaterial(spec.primary.hex);
   const torso = torsoShape();
   addExtrudedPiece(group, torso, cloth, -0.09, 0.18);
@@ -466,9 +565,8 @@ function buildGarmentModel(spec: MakerSheetSpec, scene: THREE.Scene) {
   sleeveFaceFront.castShadow = true;
   group.add(sleeveFaceFront);
 
-  const secondSleeveShape = sleeve.clone();
-  secondSleeveShape.scale(-1, 1);
-  const secondSleeveGeometry = new THREE.ShapeGeometry(secondSleeveShape, 32);
+  const secondSleeveGeometry = new THREE.ShapeGeometry(sleeve, 32);
+  secondSleeveGeometry.scale(-1, 1, 1);
   remapUvs(secondSleeveGeometry);
   const sleeveFaceRight = new THREE.Mesh(
     secondSleeveGeometry,
@@ -480,9 +578,9 @@ function buildGarmentModel(spec: MakerSheetSpec, scene: THREE.Scene) {
   group.add(sleeveFaceRight);
   const sleeveBody = fabricMaterial(sleeveColor);
   addExtrudedPiece(group, sleeve, sleeveBody, 0.01, 0.1).position.x = -0.59;
-  const reflectedSleeve = sleeve.clone();
-  reflectedSleeve.scale(-1, 1);
-  addExtrudedPiece(group, reflectedSleeve, sleeveBody, 0.01, 0.1).position.x = 0.59;
+  const reflectedSleeve = addExtrudedPiece(group, sleeve, sleeveBody, 0.01, 0.1);
+  reflectedSleeve.scale.x = -1;
+  reflectedSleeve.position.x = 0.59;
 
   const seamZ = 0.18;
   addSeam(group, [
@@ -672,6 +770,8 @@ export function Garment3DPreview({ sheet }: { sheet: MakerSheetSpec }) {
   const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
   const [selectedView, setSelectedView] = useState<GarmentView>(sheet.view);
   const [renderError, setRenderError] = useState<string | null>(null);
+  const availableViews = getProductViews(sheet.garmentId);
+  const activeView = availableViews.includes(selectedView) ? selectedView : "Front";
 
   useEffect(() => {
     const mount = mountRef.current;
@@ -800,8 +900,9 @@ export function Garment3DPreview({ sheet }: { sheet: MakerSheetSpec }) {
     event.currentTarget.setPointerCapture(event.pointerId);
     pointersRef.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
     const values = [...pointersRef.current.values()];
-    const pinch =
-      values.length > 1 ? Math.hypot(values[0].x - values[1].x, values[0].y - values[1].y) : null;
+    const first = values[0];
+    const second = values[1];
+    const pinch = first && second ? Math.hypot(first.x - second.x, first.y - second.y) : null;
     dragRef.current = { x: event.clientX, rotation: group.rotation.y, pinch };
   };
 
@@ -814,7 +915,10 @@ export function Garment3DPreview({ sheet }: { sheet: MakerSheetSpec }) {
     if (!drag) return;
     const values = [...pointersRef.current.values()];
     if (values.length > 1) {
-      const distance = Math.hypot(values[0].x - values[1].x, values[0].y - values[1].y);
+      const first = values[0];
+      const second = values[1];
+      if (!first || !second) return;
+      const distance = Math.hypot(first.x - second.x, first.y - second.y);
       if (drag.pinch !== null && distance > 0) {
         camera.position.z = THREE.MathUtils.clamp(
           camera.position.z + (drag.pinch - distance) * 0.008,
@@ -828,7 +932,7 @@ export function Garment3DPreview({ sheet }: { sheet: MakerSheetSpec }) {
       animationRef.current = null;
       group.rotation.y = drag.rotation + (event.clientX - drag.x) * 0.012;
       setSelectedView(
-        GARMENT_VIEWS.reduce((closest, view) => {
+        availableViews.reduce((closest, view) => {
           const angle = THREE.MathUtils.euclideanModulo(-group.rotation.y * (180 / Math.PI), 360);
           const distanceToView = (candidate: GarmentView) => {
             const targetAngle = -viewRotation[candidate] * (180 / Math.PI);
@@ -836,7 +940,7 @@ export function Garment3DPreview({ sheet }: { sheet: MakerSheetSpec }) {
             return Math.min(delta, 360 - delta);
           };
           return distanceToView(view) < distanceToView(closest) ? view : closest;
-        }, GARMENT_VIEWS[0]),
+        }, "Front"),
       );
     }
   };
@@ -877,26 +981,27 @@ export function Garment3DPreview({ sheet }: { sheet: MakerSheetSpec }) {
         )}
         {!renderError && (
           <div className="pointer-events-none absolute bottom-4 left-0 right-0 text-center text-xs text-slate-400">
-            {selectedView} view · {sheet.gsm} · {sheet.brand || "Unbranded sample"}
+            {getProductViewLabel(sheet.garmentId, activeView)} view · {sheet.gsm} ·{" "}
+            {sheet.brand || "Unbranded sample"}
           </div>
         )}
       </div>
       <div className="grid grid-cols-2 gap-2 border-t border-white/10 p-3 sm:grid-cols-3 sm:px-6">
-        {GARMENT_VIEWS.map((view) => (
+        {availableViews.map((view) => (
           <Button
             key={view}
             type="button"
             size="sm"
-            variant={selectedView === view ? "default" : "outline"}
+            variant={activeView === view ? "default" : "outline"}
             className={
-              selectedView === view
+              activeView === view
                 ? "bg-[#FF6A00] text-white hover:bg-orange-500"
                 : "border-white/20 text-white hover:bg-white/10"
             }
-            aria-pressed={selectedView === view}
+            aria-pressed={activeView === view}
             onClick={() => selectView(view)}
           >
-            {view}
+            {getProductViewLabel(sheet.garmentId, view)}
           </Button>
         ))}
       </div>

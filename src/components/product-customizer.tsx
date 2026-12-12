@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { GarmentStudio3D } from "@/components/garment-studio-3d";
+import { getProductViews } from "@/lib/product-views";
 import { GARMENT_VIEWS, type GarmentSurface, type GarmentView } from "@/lib/garment-views";
 import type { TechPackDetails } from "@/lib/tech-pack-pdf";
 import {
@@ -41,8 +42,24 @@ type Garment = {
   id: string;
   name: string;
   shortName: string;
+  category: ProductCategory;
   materials: [MaterialOption, ...MaterialOption[]];
 };
+type ProductCategory = "Clothing & Streetwear" | "Sportswear & Team Kits" | "Leather Products";
+function createCatalogProduct(
+  id: string,
+  name: string,
+  shortName: string,
+  category: ProductCategory,
+  label: string,
+  gsm: string,
+  fobUsd: number,
+  laborPkr: number,
+  stitch: string,
+): Garment {
+  const material: MaterialOption = { label, gsm, fobUsd, laborPkr, stitch };
+  return { id, name, shortName, category, materials: [material] };
+}
 
 type ColorSpec = { hex: string; pantone: string };
 type LogoPlacementName =
@@ -97,7 +114,7 @@ export type MakerSheetSpec = {
   backName: string;
   backNumber: string;
   view: GarmentView;
-  viewSpecs: typeof GARMENT_VIEWS;
+  viewSpecs: readonly GarmentView[];
   sizeBreakdown: Record<string, number>;
   fobUsd: number;
   laborPkr: number;
@@ -124,6 +141,7 @@ const garments: [Garment, ...Garment[]] = [
     id: "football",
     name: "Football Jersey",
     shortName: "Football jersey",
+    category: "Sportswear & Team Kits",
     materials: [
       {
         label: "140 GSM Polyester Interlock",
@@ -152,6 +170,7 @@ const garments: [Garment, ...Garment[]] = [
     id: "hoodie",
     name: "Pullover Hoodie",
     shortName: "Pullover hoodie",
+    category: "Clothing & Streetwear",
     materials: [
       {
         label: "280 GSM Cotton Fleece",
@@ -180,6 +199,7 @@ const garments: [Garment, ...Garment[]] = [
     id: "compression",
     name: "Compression Top",
     shortName: "Compression top",
+    category: "Sportswear & Team Kits",
     materials: [
       {
         label: "240 GSM Nylon-Spandex",
@@ -208,6 +228,7 @@ const garments: [Garment, ...Garment[]] = [
     id: "track",
     name: "Track Jacket",
     shortName: "Track jacket",
+    category: "Sportswear & Team Kits",
     materials: [
       {
         label: "220 GSM Polyester Tricot",
@@ -232,6 +253,160 @@ const garments: [Garment, ...Garment[]] = [
       },
     ],
   },
+  ...(
+    [
+      [
+        "zip-hoodie",
+        "Zip-Up Hoodie",
+        "Zip-up hoodie",
+        "Clothing & Streetwear",
+        "350 GSM Cotton Fleece",
+        "350 GSM",
+        13.8,
+        740,
+        "5-thread overlock · coverstitch hems",
+      ],
+      [
+        "tee",
+        "Crewneck T-Shirt",
+        "Crewneck T-shirt",
+        "Clothing & Streetwear",
+        "220 GSM Combed Cotton Jersey",
+        "220 GSM",
+        4.9,
+        280,
+        "4-needle overlock · coverstitched hems",
+      ],
+      [
+        "polo",
+        "Polo Shirt",
+        "Polo shirt",
+        "Clothing & Streetwear",
+        "220 GSM Cotton Pique",
+        "220 GSM",
+        6.8,
+        360,
+        "3-button placket · reinforced collar",
+      ],
+      [
+        "sweatshirt",
+        "Sweatshirt",
+        "Fleece sweatshirt",
+        "Clothing & Streetwear",
+        "320 GSM Cotton Fleece",
+        "320 GSM",
+        10.4,
+        620,
+        "5-thread overlock · ribbed trims",
+      ],
+      [
+        "cargo-jogger",
+        "Cargo / Jogger Pants",
+        "Cargo jogger pants",
+        "Clothing & Streetwear",
+        "280 GSM Cotton Twill",
+        "280 GSM",
+        12.2,
+        650,
+        "Reinforced pocket seams · elastic cuffs",
+      ],
+      [
+        "basketball-set",
+        "Basketball Set (Jersey + Shorts)",
+        "Basketball set",
+        "Sportswear & Team Kits",
+        "160 GSM Birdseye Mesh",
+        "160 GSM",
+        12.8,
+        520,
+        "Sublimated mesh · reinforced seams",
+      ],
+      [
+        "soccer-kit",
+        "Football / Soccer Kit (Jersey + Shorts)",
+        "Football / soccer kit",
+        "Sportswear & Team Kits",
+        "140 GSM Polyester Interlock",
+        "140 GSM",
+        9.4,
+        420,
+        "4-needle overlock · 12 SPI",
+      ],
+      [
+        "hockey-jersey",
+        "American Football / Ice Hockey Jersey",
+        "Football / hockey jersey",
+        "Sportswear & Team Kits",
+        "220 GSM Polyester Mesh",
+        "220 GSM",
+        24.5,
+        980,
+        "Reinforced shoulder seams · mesh body",
+      ],
+      [
+        "biker-jacket",
+        "Leather Biker / Moto Jacket",
+        "Leather biker jacket",
+        "Leather Products",
+        "1.2mm Full-Grain Cowhide",
+        "1.2 mm",
+        68,
+        1850,
+        "Bound lining · reinforced leather seams",
+      ],
+      [
+        "varsity-jacket",
+        "Leather Varsity / Bomber Jacket",
+        "Leather varsity jacket",
+        "Leather Products",
+        "1.0mm Cowhide · rib knit trims",
+        "1.0 mm",
+        72,
+        1950,
+        "Snap front · leather sleeve setting",
+      ],
+      [
+        "racing-suit",
+        "Leather Racing Suit (Motorbike)",
+        "Leather racing suit",
+        "Leather Products",
+        "1.2mm Race-Grade Cowhide",
+        "1.2 mm",
+        245,
+        4800,
+        "Safety seams · reinforced armor pockets",
+      ],
+      [
+        "boxing-gloves",
+        "Leather Boxing Gloves",
+        "Leather boxing gloves",
+        "Leather Products",
+        "Premium Cowhide · Multi-Layer Foam",
+        "12 oz",
+        14.8,
+        580,
+        "Hand-stitched palm · hook-and-loop cuff",
+      ],
+      [
+        "duffel",
+        "Leather Gym / Duffel Bag",
+        "Leather gym duffel bag",
+        "Leather Products",
+        "Full-Grain Cowhide · Cotton Lining",
+        "1.2 mm",
+        48,
+        1250,
+        "Reinforced handles · bound seams",
+      ],
+    ] as const
+  ).map(([id, name, shortName, category, label, gsm, fobUsd, laborPkr, stitch]) =>
+    createCatalogProduct(id, name, shortName, category, label, gsm, fobUsd, laborPkr, stitch),
+  ),
+];
+const productCategories: ProductCategory[] = [
+  "Clothing & Streetwear",
+  "Sportswear & Team Kits",
+  "Leather Products",
 ];
 
 const colorChoices = [
@@ -465,7 +640,7 @@ function formatSheetText(sheet: MakerSheetSpec) {
     `SIALKOT MAKER SHEET · ${sheet.sku}`,
     `Product: ${sheet.product} · 2D views: ${sheet.viewSpecs.join(" and ")}`,
     `Brand: ${sheet.brand || "Unbranded sample"} · logo: ${sheet.addLogo ? `${sheet.logoPlacement} at X ${sheet.logoPositionX.toFixed(2)} / Y ${sheet.logoPositionY.toFixed(2)} on ${sheet.logoSurface}${sheet.logoDataUrl ? ` · uploaded artwork · ${sheet.logoSize}px` : " · brand text"}` : "not requested"}`,
-    ...GARMENT_VIEWS.map((view) => {
+    ...sheet.viewSpecs.map((view) => {
       const logo = sheet.logoPlacements[view];
       return `${view} logo placement: ${sheet.addLogo ? `${logo.placement} · X ${logo.x.toFixed(2)} / Y ${logo.y.toFixed(2)} · ${logo.size}px · ${logo.rotation}°` : "not requested"}`;
     }),
@@ -983,7 +1158,9 @@ export function ProductCustomizer({
   submitLabel?: string;
 }) {
   const [garmentId, setGarmentId] = useState(garments[0].id);
+  const [category, setCategory] = useState<ProductCategory>(garments[0].category);
   const garment = garments.find((item) => item.id === garmentId) ?? garments[0];
+  const categoryGarments = garments.filter((item) => item.category === category);
   const [materialIndex, setMaterialIndex] = useState(0);
   const material = garment.materials[materialIndex] ?? garment.materials[0];
   const [primary, setPrimary] = useState("#165DCE");
@@ -1118,17 +1295,32 @@ export function ProductCustomizer({
       const { extractTechPackPdf } = await import("@/lib/tech-pack-pdf");
       const extracted = await extractTechPackPdf(file);
       setTechPack(extracted);
-      const detectedGarment = garments.find((item) =>
-        item.id === "hoodie"
-          ? /\bhoodie|sweatshirt\b/i.test(extracted.garmentType ?? "")
-          : item.id === "track"
-            ? /\btrack jacket\b/i.test(extracted.garmentType ?? "")
-            : item.id === "compression"
-              ? /\bcompression top\b/i.test(extracted.garmentType ?? "")
-              : /\bjersey\b/i.test(extracted.garmentType ?? ""),
-      );
+      const garmentType = extracted.garmentType ?? "";
+      const typeMatchers: Partial<Record<Garment["id"], RegExp>> = {
+        "zip-hoodie": /\bzip[- ]?up hoodie\b/i,
+        hoodie: /\bpullover hoodie\b/i,
+        tee: /\b(?:t[- ]?shirt|tee)\b/i,
+        polo: /\bpolo(?: shirt)?\b/i,
+        sweatshirt: /\bsweatshirt\b/i,
+        "cargo-jogger": /\b(?:cargo|jogger) pants\b/i,
+        "basketball-set": /\bbasketball\b/i,
+        "soccer-kit": /\b(?:soccer kit|football kit|soccer jersey)\b/i,
+        "hockey-jersey": /\b(?:hockey|american football) jersey\b/i,
+        track: /\btracksuit|track jacket\b/i,
+        compression: /\b(?:compression|rashguard|gym top)\b/i,
+        "biker-jacket": /\b(?:biker|moto) jacket\b/i,
+        "varsity-jacket": /\b(?:varsity|bomber) jacket\b/i,
+        "racing-suit": /\bracing suit\b/i,
+        "boxing-gloves": /\bboxing gloves?\b/i,
+        duffel: /\b(?:gym|duffel) bag\b/i,
+        football: /\bfootball jersey\b/i,
+      };
+      const detectedGarment = garments.find((item) => typeMatchers[item.id]?.test(garmentType));
       const targetGarment = detectedGarment ?? garment;
-      if (detectedGarment) setGarmentId(detectedGarment.id);
+      if (detectedGarment) {
+        setGarmentId(detectedGarment.id);
+        setCategory(detectedGarment.category);
+      }
       const detectedGsm = extracted.gsm?.match(/\d{2,3}/)?.[0];
       const materialMatch = targetGarment.materials.findIndex((option) => {
         const labelMatches = extracted.fabric
@@ -1229,7 +1421,7 @@ export function ProductCustomizer({
     backName: backName.trim(),
     backNumber: backNumber.trim(),
     view,
-    viewSpecs: GARMENT_VIEWS,
+    viewSpecs: getProductViews(garment.id),
     sizeBreakdown: { ...sizeBreakdown, ...techPack?.sizeBreakdown },
     fobUsd: material.fobUsd,
     laborPkr: material.laborPkr,
@@ -1309,28 +1501,6 @@ export function ProductCustomizer({
       </div>
       <div className="grid gap-5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900 lg:grid-cols-[minmax(0,1.1fr)_minmax(300px,0.9fr)] lg:p-6">
         <div className="grid content-start gap-3 sm:grid-cols-2">
-          <label className="text-sm font-semibold sm:col-span-2">
-            Base garment template
-            <Select
-              value={garmentId}
-              onValueChange={(value) => {
-                setGarmentId(value);
-                setMaterialIndex(0);
-                setSheet(null);
-              }}
-            >
-              <SelectTrigger className="mt-2 h-11" aria-label="Base garment template">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {garments.map((item) => (
-                  <SelectItem key={item.id} value={item.id}>
-                    {item.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </label>
           <fieldset
             id="editor-body"
             className={editorClass("Body")}
@@ -1450,10 +1620,12 @@ export function ProductCustomizer({
                     }}
                   />
                   <div className="flex flex-wrap gap-2" role="group" aria-label="Stripe width">
-                    {[
-                      ["Thin Piping", 3],
-                      ["Bold Stripe", 8],
-                    ].map(([label, width]) => (
+                    {(
+                      [
+                        ["Thin Piping", 3],
+                        ["Bold Stripe", 8],
+                      ] as const
+                    ).map(([label, width]) => (
                       <Button
                         key={label}
                         type="button"
@@ -1730,6 +1902,72 @@ export function ProductCustomizer({
                 </Button>
               </div>
             )}
+          </div>
+          <div className="grid gap-3 rounded-xl border border-[#0B1120] bg-[#0B1120] p-4 text-white sm:col-span-2 sm:grid-cols-2">
+            <label className="text-sm font-semibold">
+              Product category
+              <Select
+                value={category}
+                onValueChange={(value) => {
+                  const nextCategory = value as ProductCategory;
+                  const firstProduct = garments.find((item) => item.category === nextCategory);
+                  if (!firstProduct) {
+                    toast.error("No products are available in this category.");
+                    return;
+                  }
+                  setCategory(nextCategory);
+                  setGarmentId(firstProduct.id);
+                  setMaterialIndex(0);
+                  setView("Front");
+                  setSheet(null);
+                }}
+              >
+                <SelectTrigger
+                  className="mt-2 h-11 border-white/20 bg-white/10 text-white"
+                  aria-label="Product category"
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {productCategories.map((item) => (
+                    <SelectItem key={item} value={item}>
+                      {item}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </label>
+            <label className="text-sm font-semibold">
+              Product item
+              <Select
+                value={garmentId}
+                onValueChange={(value) => {
+                  const selected = categoryGarments.find((item) => item.id === value);
+                  if (!selected) {
+                    toast.error("Select an item from the active product category.");
+                    return;
+                  }
+                  setGarmentId(value);
+                  setMaterialIndex(0);
+                  setView("Front");
+                  setSheet(null);
+                }}
+              >
+                <SelectTrigger
+                  className="mt-2 h-11 border-white/20 bg-white/10 text-white"
+                  aria-label="Product item"
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {categoryGarments.map((item) => (
+                    <SelectItem key={item.id} value={item.id}>
+                      {item.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </label>
           </div>
           <label className="text-sm font-semibold sm:col-span-2">
             Fabric / material
