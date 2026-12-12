@@ -17,7 +17,7 @@ import { makerPortalQuery } from "@/lib/kitflow-queries";
 
 export const Route = createFileRoute("/maker")({
   head: () => ({ meta: [{ title: "Karigar Portal — KitFlow" }, { name: "description", content: "Mobile job sheets for Sialkot makers." }, { property: "og:title", content: "Karigar Portal — KitFlow" }, { property: "og:description", content: "Urdu job sheets and live proof for local makers." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
-  validateSearch: (search: Record<string, unknown>) => ({ makerSheet: typeof search.makerSheet === "string" ? search.makerSheet : undefined }),
+  validateSearch: (search: Record<string, unknown>) => typeof search["makerSheet"] === "string" ? { makerSheet: search["makerSheet"] } : {},
   loader: ({ context }) => context.queryClient.ensureQueryData(makerPortalQuery()),
   component: Maker,
   errorComponent: MakerError,
@@ -46,8 +46,16 @@ function Maker() {
   useEffect(() => {
     if (!makerSheet) return;
     try {
-      const candidate: unknown = JSON.parse(makerSheet);
-      if (isMakerSheetSpec(candidate)) setIncomingSheet(candidate);
+      const payload = makerSheet.startsWith("kitflow-maker-sheet:")
+        ? window.sessionStorage.getItem(makerSheet)
+        : makerSheet;
+      if (makerSheet.startsWith("kitflow-maker-sheet:")) window.sessionStorage.removeItem(makerSheet);
+      if (!payload) {
+        toast.error("The incoming maker sheet could not be found in this browser session.");
+        return;
+      }
+      const candidate = normalizeMakerSheet(JSON.parse(payload));
+      if (candidate) setIncomingSheet(candidate);
       else toast.error("The incoming maker sheet could not be read.");
     } catch (error) {
       console.error("Could not parse incoming maker sheet", error);
@@ -73,6 +81,10 @@ function Maker() {
           <p className="mt-1 text-sm text-muted-foreground">Brand: {incomingSheet.brand || "Unbranded sample"} · {incomingSheet.material} · {incomingSheet.gsm}</p>
           <p className="mt-2 text-sm">Logo: {incomingSheet.logoPlacement} · Stitching: {incomingSheet.stitching}</p>
           <p className="mt-1 text-sm">Body / trim / accent: {incomingSheet.primary.pantone} / {incomingSheet.trim.pantone} / {incomingSheet.accent.pantone}</p>
+          <p className="mt-1 text-sm">Sleeves: {incomingSheet.sleeveStyle} · sleeve {incomingSheet.sleeveColor.hex} · cuff {incomingSheet.cuffColor.hex}</p>
+          <p className="mt-1 text-sm">Panels: {incomingSheet.panelStyle} ({incomingSheet.panelColor.hex}) · stripes: {incomingSheet.stripeStyle} ({incomingSheet.stripeColor.hex}, {incomingSheet.stripeWidth}px)</p>
+          <p className="mt-1 text-sm">Back print: {incomingSheet.backName || "—"} / {incomingSheet.backNumber || "—"} · mockup: {incomingSheet.view} view</p>
+          {incomingSheet.logoDataUrl && <img src={incomingSheet.logoDataUrl} alt="Uploaded logo artwork in maker sheet" className="mt-3 h-16 max-w-36 object-contain" />}
           <p className="mt-1 text-sm">Sample sizes S–XXL: {Object.values(incomingSheet.sizeBreakdown).join(" / ")} · Labor estimate: PKR {incomingSheet.laborPkr.toLocaleString()} / pc</p>
           <p className="mt-3 text-xs text-muted-foreground">Handoff preview only. Assigning this as a production job requires exporter review and factory confirmation.</p>
         </section>
@@ -114,24 +126,89 @@ function Maker() {
   );
 }
 
-function isMakerSheetSpec(value: unknown): value is MakerSheetSpec {
-  if (typeof value !== "object" || value === null) return false;
-  const sheet = value as Record<string, unknown>;
-  const colorSpec = (color: unknown) =>
+function normalizeMakerSheet(value: unknown): MakerSheetSpec | null {
+  if (typeof value !== "object" || value === null) return null;
+  const sheet = value as {
+    sku?: unknown;
+    product?: unknown;
+    brand?: unknown;
+    primary?: unknown;
+    trim?: unknown;
+    accent?: unknown;
+    material?: unknown;
+    gsm?: unknown;
+    stitching?: unknown;
+    logoPlacement?: unknown;
+    logoDataUrl?: unknown;
+    logoSize?: unknown;
+    sleeveStyle?: unknown;
+    sleeveColor?: unknown;
+    cuffColor?: unknown;
+    panelStyle?: unknown;
+    panelColor?: unknown;
+    stripeStyle?: unknown;
+    stripeColor?: unknown;
+    stripeWidth?: unknown;
+    backName?: unknown;
+    backNumber?: unknown;
+    view?: unknown;
+    sizeBreakdown?: unknown;
+    fobUsd?: unknown;
+    laborPkr?: unknown;
+  };
+  const colorSpec = (color: unknown): color is { hex: string; pantone: string } =>
     typeof color === "object" && color !== null &&
-    typeof (color as Record<string, unknown>).hex === "string" &&
-    typeof (color as Record<string, unknown>).pantone === "string";
+    typeof (color as { hex?: unknown }).hex === "string" &&
+    typeof (color as { pantone?: unknown }).pantone === "string";
   const sizes = sheet.sizeBreakdown;
-  return typeof sheet.sku === "string" &&
-    typeof sheet.product === "string" &&
-    typeof sheet.brand === "string" &&
-    colorSpec(sheet.primary) && colorSpec(sheet.trim) && colorSpec(sheet.accent) &&
-    typeof sheet.material === "string" &&
-    typeof sheet.gsm === "string" &&
-    typeof sheet.stitching === "string" &&
-    ["Left Chest", "Center Chest", "Back Neck"].includes(String(sheet.logoPlacement)) &&
-    typeof sizes === "object" && sizes !== null &&
-    ["S", "M", "L", "XL", "XXL"].every((size) => Number.isInteger((sizes as Record<string, unknown>)[size])) &&
-    typeof sheet.fobUsd === "number" && Number.isFinite(sheet.fobUsd) &&
-    typeof sheet.laborPkr === "number" && Number.isFinite(sheet.laborPkr);
+  if (
+    typeof sheet.sku !== "string" ||
+    typeof sheet.product !== "string" ||
+    typeof sheet.brand !== "string" ||
+    !colorSpec(sheet.primary) || !colorSpec(sheet.trim) || !colorSpec(sheet.accent) ||
+    typeof sheet.material !== "string" ||
+    typeof sheet.gsm !== "string" ||
+    typeof sheet.stitching !== "string" ||
+    !["Left Chest", "Center Chest", "Back Neck"].includes(String(sheet.logoPlacement)) ||
+    typeof sizes !== "object" || sizes === null ||
+    !["S", "M", "L", "XL", "XXL"].every((size) => Number.isInteger((sizes as Record<string, unknown>)[size])) ||
+    typeof sheet.fobUsd !== "number" || !Number.isFinite(sheet.fobUsd) ||
+    typeof sheet.laborPkr !== "number" || !Number.isFinite(sheet.laborPkr)
+  ) return null;
+
+  const isOneOf = <T extends string>(candidate: unknown, options: readonly T[]): candidate is T =>
+    typeof candidate === "string" && options.some((option) => option === candidate);
+  const optionalColor = (candidate: unknown, fallback: { hex: string; pantone: string }) =>
+    colorSpec(candidate) ? candidate : fallback;
+  const primary = sheet.primary;
+  const trim = sheet.trim;
+  const accent = sheet.accent;
+  return {
+    sku: sheet.sku,
+    product: sheet.product,
+    brand: sheet.brand,
+    primary,
+    trim,
+    accent,
+    material: sheet.material,
+    gsm: sheet.gsm,
+    stitching: sheet.stitching,
+    logoPlacement: sheet.logoPlacement as MakerSheetSpec["logoPlacement"],
+    logoDataUrl: typeof sheet.logoDataUrl === "string" ? sheet.logoDataUrl : null,
+    logoSize: typeof sheet.logoSize === "number" && Number.isFinite(sheet.logoSize) ? sheet.logoSize : 38,
+    sleeveStyle: isOneOf(sheet.sleeveStyle, ["Short", "Raglan", "Long", "Sleeveless"]) ? sheet.sleeveStyle : "Short",
+    sleeveColor: optionalColor(sheet.sleeveColor, primary),
+    cuffColor: optionalColor(sheet.cuffColor, trim),
+    panelStyle: isOneOf(sheet.panelStyle, ["None", "Side Mesh", "Shoulder Yoke", "Chest Block"]) ? sheet.panelStyle : "None",
+    panelColor: optionalColor(sheet.panelColor, trim),
+    stripeStyle: isOneOf(sheet.stripeStyle, ["None", "Shoulder Piping", "Center Racing", "Chest Band", "Double Cuff"]) ? sheet.stripeStyle : "None",
+    stripeColor: optionalColor(sheet.stripeColor, accent),
+    stripeWidth: typeof sheet.stripeWidth === "number" && Number.isFinite(sheet.stripeWidth) ? sheet.stripeWidth : 6,
+    backName: typeof sheet.backName === "string" ? sheet.backName : "",
+    backNumber: typeof sheet.backNumber === "string" ? sheet.backNumber : "",
+    view: isOneOf(sheet.view, ["Front", "Back"]) ? sheet.view : "Front",
+    sizeBreakdown: sizes as Record<string, number>,
+    fobUsd: sheet.fobUsd,
+    laborPkr: sheet.laborPkr,
+  };
 }
