@@ -164,7 +164,18 @@ function fillShadedFabric(
     context.bezierCurveTo(210, y + 9, 390, y - 9, 510, y + 2);
     context.stroke();
   }
+  context.filter = "blur(12px)";
+  context.globalAlpha = 0.18;
+  context.strokeStyle = "#111827";
+  context.lineWidth = 18;
+  for (const foldY of [245, 412, 548]) {
+    context.beginPath();
+    context.moveTo(160, foldY);
+    context.bezierCurveTo(235, foldY - 18, 365, foldY + 18, 440, foldY - 4);
+    context.stroke();
+  }
   context.globalAlpha = 1;
+  context.filter = "none";
   context.restore();
 }
 
@@ -445,14 +456,6 @@ export function generateStudioProductImage(
     context.stroke();
   }
 
-  context.restore();
-  context.save();
-  context.clip(path);
-  context.strokeStyle = "rgba(255,255,255,.55)";
-  context.lineWidth = 2;
-  context.setLineDash([5, 5]);
-  context.stroke(path);
-  context.setLineDash([]);
   context.restore();
   if (options.brand || options.logoImage) drawLogo(context, options, path);
   context.restore();
