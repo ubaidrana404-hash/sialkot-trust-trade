@@ -31,7 +31,7 @@ export function ProductCatalog({ editable = false }: { editable?: boolean }) {
         <div>
           <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#FF6A00]">Apex Sportswear · Sialkot</p>
           <h1 id="product-catalog-heading" className="mt-1 text-2xl font-extrabold tracking-tight text-slate-950 dark:text-white">Product Catalog</h1>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Export-ready specs and FOB pricing · SpecProof™ verified</p>
+          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Curated product reference photography · export-ready specs and FOB pricing · SpecProof™ verified</p>
         </div>
         <Select value={currency} onValueChange={(value) => setCurrency(value as Currency)}>
           <SelectTrigger className="w-28" aria-label="Catalog currency"><SelectValue /></SelectTrigger>
