@@ -22,7 +22,7 @@ describe("universal product templates", () => {
       views: { Front: "front-photo", Back: "back-photo" },
       masks: { Front: { body: "front-mask", collar: "collar-mask" } },
     });
-    expect(template.views["Left Side"]).toBeNull();
-    expect(template.masks["Left Side"]).toEqual({});
+    expect(Object.keys(template.views)).toEqual(["Front", "Back", "Left Sleeve", "Right Sleeve"]);
+    expect(Object.keys(template.masks)).toEqual(["Front", "Back", "Left Sleeve", "Right Sleeve"]);
   });
 });

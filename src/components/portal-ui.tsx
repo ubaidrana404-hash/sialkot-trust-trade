@@ -1,10 +1,12 @@
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { ArrowLeft, BadgeCheck, type LucideIcon } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { products } from "@/lib/kitflow-data";
-import { getProductPhotography } from "@/lib/product-photography";
+import { generateStudioProductImage } from "@/lib/studio-product-image";
+import type { GarmentView } from "@/lib/garment-views";
+import { getProductViews } from "@/lib/product-views";
 
 export function PortalHeader({ badge }: { badge: string }) {
   return (
@@ -65,6 +67,17 @@ export function SpecProofBadge({ children = "SpecProof™ Verified" }: { childre
 }
 
 const milestones = ["Fabric Cut", "Stitching", "GSM Lab QC", "Dispatched"] as const;
+const fullSleeveCatalogProducts = new Set([
+  "hoodie",
+  "zip-hoodie",
+  "sweatshirt",
+  "track",
+  "biker-jacket",
+  "varsity-jacket",
+  "racing-suit",
+  "windbreaker",
+  "moto-racing-jacket",
+]);
 
 export function OrderMilestones({ active = 2 }: { active?: number }) {
   return (
@@ -86,36 +99,34 @@ export function OrderMilestones({ active = 2 }: { active?: number }) {
   );
 }
 
-export function ProductThumbnail({ productId }: { productId: string }) {
+export function ProductThumbnail({ productId, view = "Front" }: { productId: string; view?: GarmentView }) {
   const product = products.find((item) => item.id === productId);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    if (!product || !canvasRef.current) return;
+    generateStudioProductImage(canvasRef.current, {
+      garmentId: product.garmentId,
+      primary: product.category === "Leather" ? "#20252b" : "#31566a",
+      trim: "#151a20",
+      sleeveLength: !getProductViews(product.garmentId).includes("Left Sleeve")
+        ? "Sleeveless"
+        : fullSleeveCatalogProducts.has(product.garmentId)
+          ? "Full Sleeve"
+          : "Half Sleeve",
+      view,
+    });
+  }, [product, view]);
   if (!product) return null;
-  const photo = getProductPhotography(product.garmentId);
-  if (!photo) {
-    return (
-      <div
-        role="img"
-        aria-label={`Studio photo pending for ${product.name}`}
-        className="group relative grid aspect-[4/3] place-items-center overflow-hidden bg-[radial-gradient(ellipse_at_50%_42%,#fff_0%,#f8fafc_55%,#e2e8f0_100%)] p-4 text-center"
-      >
-        <span className="rounded-full border border-slate-300 bg-white/90 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.12em] text-slate-600 shadow-sm">
-          Studio photo pending
-        </span>
-      </div>
-    );
-  }
   return (
     <div className="group relative aspect-[4/3] overflow-hidden bg-slate-100 dark:bg-slate-800">
-      <img
-        src={photo.src}
-        alt={photo.alt}
-        loading="lazy"
-        decoding="async"
-        referrerPolicy="no-referrer"
+      <canvas
+        ref={canvasRef}
+        width={640}
+        height={480}
+        role="img"
+        aria-label={`${product.name} studio product visual`}
         className="size-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
       />
-      <span className="absolute bottom-3 left-3 rounded-full border border-white/20 bg-[#111827]/90 px-2.5 py-1 text-[9px] font-bold uppercase tracking-[0.14em] text-white shadow-sm">
-        Photo reference
-      </span>
     </div>
   );
 }

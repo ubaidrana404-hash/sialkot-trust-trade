@@ -9,11 +9,9 @@ type LogoSpec = MakerSheetSpec["logoPlacements"][GarmentView];
 
 const viewRotation: Record<GarmentView, number> = {
   Front: 0,
-  "Right Side": -Math.PI / 2,
   Back: -Math.PI,
-  "Left Side": -Math.PI * 1.5,
-  "Left Sleeve": -Math.PI * 1.75,
-  "Right Sleeve": -Math.PI / 4,
+  "Left Sleeve": -Math.PI * 1.25,
+  "Right Sleeve": -Math.PI * 0.75,
 };
 
 function makeFabricTexture(
@@ -204,29 +202,30 @@ function roundedShape(width: number, height: number, radius: number) {
   return shape;
 }
 
-function torsoShape() {
+function torsoShape(dropShoulder = false) {
   const shape = new THREE.Shape();
-  shape.moveTo(-0.49, 1.02);
-  shape.quadraticCurveTo(-0.24, 0.96, -0.2, 0.78);
+  shape.moveTo(dropShoulder ? -0.58 : -0.49, dropShoulder ? 0.9 : 1.02);
+  shape.quadraticCurveTo(-0.24, dropShoulder ? 0.91 : 0.96, -0.2, 0.78);
   shape.quadraticCurveTo(0, 0.61, 0.2, 0.78);
-  shape.quadraticCurveTo(0.24, 0.96, 0.49, 1.02);
-  shape.quadraticCurveTo(0.69, 0.96, 0.77, 0.76);
+  shape.quadraticCurveTo(0.24, dropShoulder ? 0.91 : 0.96, dropShoulder ? 0.58 : 0.49, dropShoulder ? 0.9 : 1.02);
+  shape.quadraticCurveTo(dropShoulder ? 0.82 : 0.69, 0.92, dropShoulder ? 0.88 : 0.77, 0.76);
   shape.lineTo(0.63, 0.57);
   shape.lineTo(0.61, -0.91);
   shape.quadraticCurveTo(0.6, -1.08, 0.43, -1.09);
   shape.lineTo(-0.43, -1.09);
   shape.quadraticCurveTo(-0.6, -1.08, -0.61, -0.91);
   shape.lineTo(-0.63, 0.57);
-  shape.lineTo(-0.77, 0.76);
-  shape.quadraticCurveTo(-0.69, 0.96, -0.49, 1.02);
+  shape.lineTo(dropShoulder ? -0.88 : -0.77, 0.76);
+  shape.quadraticCurveTo(dropShoulder ? -0.82 : -0.69, 0.92, dropShoulder ? -0.58 : -0.49, dropShoulder ? 0.9 : 1.02);
   shape.closePath();
   return shape;
 }
 
-function sleeveShape(longSleeve: boolean) {
+function sleeveShape(longSleeve: boolean, sleeveStyle: MakerSheetSpec["sleeveStyle"]) {
   const shape = new THREE.Shape();
-  shape.moveTo(0.06, 0.84);
-  shape.quadraticCurveTo(-0.18, 0.88, -0.3, 0.64);
+  const dropShoulder = sleeveStyle === "Drop-Shoulder / Oversized";
+  shape.moveTo(0.06, dropShoulder ? 0.78 : 0.84);
+  shape.quadraticCurveTo(-0.18, dropShoulder ? 0.82 : 0.88, -0.3, 0.64);
   shape.lineTo(-0.54, 0.18);
   shape.quadraticCurveTo(-0.58, 0.1, -0.51, 0.03);
   shape.lineTo(-0.34, -0.1);
@@ -243,7 +242,7 @@ function sleeveShape(longSleeve: boolean) {
     shape.lineTo(0.05, 0.13);
   }
   shape.lineTo(0.32, 0.54);
-  shape.quadraticCurveTo(0.23, 0.82, 0.06, 0.84);
+  shape.quadraticCurveTo(0.23, dropShoulder ? 0.74 : 0.82, 0.06, dropShoulder ? 0.78 : 0.84);
   shape.closePath();
   return shape;
 }
@@ -385,16 +384,8 @@ function addDecal(
 
 function buildGarmentModel(spec: MakerSheetSpec, scene: THREE.Scene) {
   const group = new THREE.Group();
-  const longSleeves =
-    [
-      "hoodie",
-      "zip-hoodie",
-      "sweatshirt",
-      "track",
-      "varsity-jacket",
-      "biker-jacket",
-      "racing-suit",
-    ].includes(spec.garmentId) || spec.sleeveStyle === "Long Sleeve";
+  const longSleeves = spec.sleeveLength === "Full Sleeve";
+  const hasSleeves = spec.sleeveLength !== "Sleeveless";
   const sleeveColor = spec.customizeSleeves ? spec.sleeveColor.hex : spec.primary.hex;
   const baseTexture = makeFabricTexture(
     spec.primary.hex,
@@ -548,12 +539,13 @@ function buildGarmentModel(spec: MakerSheetSpec, scene: THREE.Scene) {
     return { group, textures: [baseTexture, backTexture, leftSleeveTexture, rightSleeveTexture] };
   }
   const cloth = fabricMaterial(spec.primary.hex);
-  const torso = torsoShape();
+  const torso = torsoShape(spec.sleeveStyle === "Drop-Shoulder / Oversized");
   addExtrudedPiece(group, torso, cloth, -0.09, 0.18);
   addFabricFace(group, torso, baseTexture, 0.14);
   addFabricFace(group, torso, backTexture, -0.1, true);
 
-  const sleeve = sleeveShape(longSleeves);
+  const sleeve = sleeveShape(longSleeves, spec.sleeveStyle);
+  if (hasSleeves) {
   const sleeveShapeGeometry = new THREE.ShapeGeometry(sleeve, 32);
   remapUvs(sleeveShapeGeometry);
   const sleeveFaceFront = new THREE.Mesh(
@@ -588,6 +580,18 @@ function buildGarmentModel(spec: MakerSheetSpec, scene: THREE.Scene) {
     new THREE.Vector3(-0.63, 0.58, seamZ),
     new THREE.Vector3(-0.61, -0.9, seamZ),
   ]);
+  if (spec.sleeveStyle === "Raglan Sleeve") {
+    addSeam(group, [
+      new THREE.Vector3(-0.2, 0.78, seamZ),
+      new THREE.Vector3(-0.52, 0.58, seamZ),
+      new THREE.Vector3(-0.63, 0.2, seamZ),
+    ]);
+    addSeam(group, [
+      new THREE.Vector3(0.2, 0.78, seamZ),
+      new THREE.Vector3(0.52, 0.58, seamZ),
+      new THREE.Vector3(0.63, 0.2, seamZ),
+    ]);
+  }
   addSeam(group, [
     new THREE.Vector3(0.49, 0.96, seamZ),
     new THREE.Vector3(0.63, 0.58, seamZ),
@@ -599,24 +603,28 @@ function buildGarmentModel(spec: MakerSheetSpec, scene: THREE.Scene) {
     new THREE.Vector3(0.42, -1.04, seamZ),
   ]);
 
-  if (longSleeves) {
+  }
+
+  if (hasSleeves) {
     for (const x of [-0.59, 0.59]) {
+      const ribbed = spec.cuffStyle === "Ribbed Knit Cuff";
+      const cuffY = longSleeves ? -0.79 : -0.31;
       const cuff = new THREE.Mesh(
-        new THREE.BoxGeometry(0.25, 0.14, 0.22, 8, 3, 2),
-        fabricMaterial(spec.cuffColor.hex),
+        new THREE.BoxGeometry(0.25, longSleeves ? 0.14 : 0.1, 0.22, 8, 3, 2),
+        fabricMaterial(ribbed ? spec.cuffColor.hex : sleeveColor),
       );
-      cuff.position.set(x, -0.79, 0.07);
+      cuff.position.set(x, cuffY, 0.07);
       cuff.rotation.z = x < 0 ? 0.025 : -0.025;
       cuff.castShadow = true;
       group.add(cuff);
-      for (let rib = 0; rib < 3; rib += 1) {
+      for (let rib = 0; rib < (ribbed ? 3 : 1); rib += 1) {
         addSeam(
           group,
           [
-            new THREE.Vector3(x - 0.1, -0.83 + rib * 0.035, 0.19),
-            new THREE.Vector3(x + 0.1, -0.83 + rib * 0.035, 0.19),
+            new THREE.Vector3(x - 0.1, cuffY - (ribbed ? 0.04 : 0.03) + rib * 0.035, 0.19),
+            new THREE.Vector3(x + 0.1, cuffY - (ribbed ? 0.04 : 0.03) + rib * 0.035, 0.19),
           ],
-          "#6b7280",
+          ribbed ? "#6b7280" : "#d7dbe0",
           0.75,
         );
       }
@@ -731,28 +739,6 @@ function buildGarmentModel(spec: MakerSheetSpec, scene: THREE.Scene) {
       rightSleeveLogo.y * 1.25,
       0.23,
       Math.PI,
-    );
-    const leftSide = spec.logoPlacements["Left Side"];
-    const rightSide = spec.logoPlacements["Right Side"];
-    addDecal(
-      group,
-      leftSide,
-      spec.logoDataUrl,
-      spec.brand,
-      -0.62 + leftSide.x * 0.25,
-      leftSide.y * 1.25,
-      0.02,
-      -Math.PI / 2,
-    );
-    addDecal(
-      group,
-      rightSide,
-      spec.logoDataUrl,
-      spec.brand,
-      0.62 + rightSide.x * 0.25,
-      rightSide.y * 1.25,
-      0.02,
-      Math.PI / 2,
     );
   }
 

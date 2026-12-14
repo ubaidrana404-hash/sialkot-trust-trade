@@ -60,7 +60,7 @@ export function OrdersTab() {
           </table>
           <div className="flex gap-2 md:flex-col">
             <figure className="rounded-lg border bg-white p-2 text-center dark:bg-slate-900"><ProductThumbnail productId="p1" /><figcaption className="mt-2 text-xs">Front · سامنے</figcaption></figure>
-            <figure className="grid min-h-40 min-w-28 place-items-center rounded-lg border bg-slate-50 p-3 text-center dark:bg-slate-900"><span className="text-xs text-muted-foreground">Back studio photo pending</span><figcaption className="text-xs">Back · پیچھے</figcaption></figure>
+            <figure className="rounded-lg border bg-white p-2 text-center dark:bg-slate-900"><ProductThumbnail productId="p1" view="Back" /><figcaption className="mt-2 text-xs">Back · پیچھے</figcaption></figure>
           </div>
         </div>
         <p className="mt-4 text-xs text-muted-foreground">QC: GSM photo proof required before cutting and before packing. · کٹنگ اور پیکنگ سے پہلے جی ایس ایم کی تصویر لازمی ہے۔</p>

@@ -66,20 +66,14 @@ export function isGarmentProductId(productId: string): boolean {
 export function getProductViews(productId: string): GarmentView[] {
   if (productId === "custom-style") return [...GARMENT_VIEWS];
   if (sleevedProducts.has(productId)) {
-    return ["Front", "Right Side", "Back", "Left Side", "Left Sleeve", "Right Sleeve"];
+    return [...GARMENT_VIEWS];
   }
-  return ["Front", "Right Side", "Back", "Left Side"];
+  return ["Front", "Back"];
 }
 
 export function getProductViewLabel(productId: string, view: GarmentView) {
   if (productId === "boxing-gloves") {
     if (view === "Front") return "Palm";
-    if (view === "Right Side") return "Side";
-    if (view === "Left Side") return "Detail / Cuff";
-  }
-  if (productId === "duffel") {
-    if (view === "Right Side") return "Side End";
-    if (view === "Left Side") return "Opposite End";
   }
   return view;
 }

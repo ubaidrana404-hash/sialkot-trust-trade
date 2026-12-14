@@ -296,8 +296,8 @@ function Maker() {
             <p className="mt-1 text-sm">
               Sleeves:{" "}
               {incomingSheet.customizeSleeves
-                ? `${incomingSheet.sleeveStyle} · ${incomingSheet.sleeveColor.hex}`
-                : "standard"}{" "}
+                ? `${incomingSheet.sleeveLength} · ${incomingSheet.sleeveStyle} · ${incomingSheet.cuffStyle} · ${incomingSheet.sleeveColor.hex}`
+                : `${incomingSheet.sleeveLength} · ${incomingSheet.sleeveStyle} · ${incomingSheet.cuffStyle}`}{" "}
               · collar/cuff {incomingSheet.cuffColor.hex}
             </p>
             <p className="mt-1 text-sm">
@@ -608,7 +608,9 @@ function normalizeMakerSheet(value: unknown): MakerSheetSpec | null {
     logoSurface?: unknown;
     logoPlacements?: unknown;
     customizeSleeves?: unknown;
+    sleeveLength?: unknown;
     sleeveStyle?: unknown;
+    cuffStyle?: unknown;
     sleeveColor?: unknown;
     cuffColor?: unknown;
     addPanels?: unknown;
@@ -653,8 +655,6 @@ function normalizeMakerSheet(value: unknown): MakerSheetSpec | null {
       "Back",
       "Left Sleeve",
       "Right Sleeve",
-      "Right Side",
-      "Left Side",
       ].includes(placement) &&
       typeof x === "number" &&
       Number.isFinite(x) &&
@@ -739,9 +739,7 @@ function normalizeMakerSheet(value: unknown): MakerSheetSpec | null {
       : "Front";
   const fallbackLogoPlacements: MakerSheetSpec["logoPlacements"] = {
     Front: { placement: "Left Chest", x: -0.2, y: 0.36, size: 38, rotation: 0 },
-    "Right Side": { placement: "Right Side", x: 0, y: 0.12, size: 38, rotation: 0 },
     Back: { placement: "Back", x: 0, y: 0.3, size: 38, rotation: 0 },
-    "Left Side": { placement: "Left Side", x: 0, y: 0.12, size: 38, rotation: 0 },
     "Left Sleeve": { placement: "Left Sleeve", x: 0, y: 0.25, size: 38, rotation: 0 },
     "Right Sleeve": { placement: "Right Sleeve", x: 0, y: 0.25, size: 38, rotation: 0 },
   };
@@ -761,6 +759,8 @@ function normalizeMakerSheet(value: unknown): MakerSheetSpec | null {
             placement:
               sheet.logoPlacement === "Back Neck"
                 ? "Back"
+                : sheet.logoPlacement === "Right Side" || sheet.logoPlacement === "Left Side"
+                  ? "Center Chest"
                 : (sheet.logoPlacement as MakerSheetSpec["logoPlacement"]),
             x:
               typeof sheet.logoPositionX === "number" && Number.isFinite(sheet.logoPositionX)
@@ -786,6 +786,22 @@ function normalizeMakerSheet(value: unknown): MakerSheetSpec | null {
   const techPack = isTechPackDetails(sheet.techPack)
     ? { ...sheet.techPack, measurements: sheet.techPack.measurements ?? [] }
     : null;
+  const sleeveLength = isOneOf(sheet.sleeveLength, ["Half Sleeve", "Full Sleeve", "Sleeveless"])
+    ? sheet.sleeveLength
+    : sheet.sleeveStyle === "Long Sleeve"
+      ? "Full Sleeve"
+      : sheet.sleeveStyle === "Sleeveless"
+        ? "Sleeveless"
+        : ["hoodie", "zip-hoodie", "sweatshirt", "track", "varsity-jacket", "biker-jacket", "racing-suit", "windbreaker", "moto-racing-jacket"].includes(garmentId)
+          ? "Full Sleeve"
+          : "Half Sleeve";
+  const sleeveStyle = isOneOf(sheet.sleeveStyle, [
+    "Set-In Sleeve (Standard)",
+    "Raglan Sleeve",
+    "Drop-Shoulder / Oversized",
+  ])
+    ? sheet.sleeveStyle
+    : "Set-In Sleeve (Standard)";
   return {
     sku: sheet.sku,
     garmentId,
@@ -800,6 +816,8 @@ function normalizeMakerSheet(value: unknown): MakerSheetSpec | null {
     logoPlacement:
       sheet.logoPlacement === "Back Neck"
         ? "Back"
+        : sheet.logoPlacement === "Right Side" || sheet.logoPlacement === "Left Side"
+          ? "Center Chest"
         : (sheet.logoPlacement as MakerSheetSpec["logoPlacement"]),
     logoDataUrl: typeof sheet.logoDataUrl === "string" ? sheet.logoDataUrl : null,
     logoSize:
@@ -821,14 +839,11 @@ function normalizeMakerSheet(value: unknown): MakerSheetSpec | null {
     logoSurface,
     logoPlacements,
     customizeSleeves: typeof sheet.customizeSleeves === "boolean" ? sheet.customizeSleeves : false,
-    sleeveStyle: isOneOf(sheet.sleeveStyle, [
-      "Short Sleeve",
-      "Raglan Sleeve",
-      "Long Sleeve",
-      "Sleeveless",
-    ])
-      ? sheet.sleeveStyle
-      : "Short Sleeve",
+    sleeveLength,
+    sleeveStyle,
+    cuffStyle: isOneOf(sheet.cuffStyle, ["Ribbed Knit Cuff", "Clean Hemmed Cuff"])
+      ? sheet.cuffStyle
+      : "Ribbed Knit Cuff",
     sleeveColor: optionalColor(sheet.sleeveColor, primary),
     cuffColor: optionalColor(sheet.cuffColor, trim),
     addPanels: typeof sheet.addPanels === "boolean" ? sheet.addPanels : false,

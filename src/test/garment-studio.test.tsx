@@ -4,9 +4,6 @@ import { describe, expect, it } from "vitest";
 import { GarmentStudio3D } from "@/components/garment-studio-3d";
 import { GARMENT_VIEWS, type GarmentView } from "@/lib/garment-views";
 
-const referencePhoto = "data:image/jpeg;base64,photo";
-const alphaMask = "data:image/png;base64,mask";
-
 function StudioHarness({ garmentId = "football" }: { garmentId?: string }) {
   const [view, setView] = useState<GarmentView>("Front");
   return (
@@ -19,6 +16,11 @@ function StudioHarness({ garmentId = "football" }: { garmentId?: string }) {
       panelColor="#14213D"
       stripeColor="#FF6A00"
       stripeWidth={3}
+      sleeveLength="Half Sleeve"
+      sleeveStyle="Set-In Sleeve (Standard)"
+      cuffStyle="Ribbed Knit Cuff"
+      panelStyle="Side Mesh Panels"
+      stripeStyle="Shoulder Piping"
       addPanels={false}
       addStripes={false}
       addLogo={false}
@@ -32,10 +34,6 @@ function StudioHarness({ garmentId = "football" }: { garmentId?: string }) {
       backNumber=""
       view={view}
       activeZone="Body"
-      photo={referencePhoto}
-      masks={{ body: alphaMask }}
-      onPhotoUpload={() => undefined}
-      onMaskUpload={() => undefined}
       onZoneSelect={() => undefined}
       onViewChange={setView}
       onLogoPlace={() => undefined}
@@ -44,79 +42,38 @@ function StudioHarness({ garmentId = "football" }: { garmentId?: string }) {
   );
 }
 
-describe("Garment Studio photo views", () => {
-  it("shows product view presets and mounts only the selected product photo", () => {
+describe("Garment Studio generated views", () => {
+  it("shows only Front, Back, Left Sleeve, and Right Sleeve", () => {
     render(<StudioHarness />);
 
-    for (const view of GARMENT_VIEWS.slice(0, 4)) {
+    expect(GARMENT_VIEWS).toEqual(["Front", "Back", "Left Sleeve", "Right Sleeve"]);
+    expect(screen.getAllByRole("button")).toHaveLength(4);
+    for (const view of GARMENT_VIEWS) {
       expect(screen.getByRole("button", { name: view })).toBeInTheDocument();
     }
-
-    expect(screen.getByRole("img", { name: /front reference/i })).toHaveAttribute(
-      "src",
-      referencePhoto,
-    );
-    fireEvent.click(screen.getByRole("button", { name: "Right Side" }));
-    expect(
-      screen.getByRole("group", { name: /right side product photo preview/i }),
-    ).toBeInTheDocument();
-    expect(screen.getAllByRole("img")).toHaveLength(1);
-    expect(screen.getByLabelText("Upload Right Side product photo")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /side/i })).not.toBeInTheDocument();
+    expect(screen.getByRole("img", { name: /front studio-rendered product/i })).toBeInTheDocument();
   });
 
-  it("tints only uploaded alpha-mask zones and contains no vector garment illustration", () => {
+  it("mounts one isolated view canvas at a time, including sleeve details", () => {
     const { container } = render(<StudioHarness />);
-    const bodyTint = container.querySelector('[data-zone-mask="body"]');
+    fireEvent.click(screen.getByRole("button", { name: "Left Sleeve" }));
 
-    expect(bodyTint).toHaveStyle({
-      maskImage: `url("${alphaMask}")`,
-      backgroundColor: "rgb(22, 93, 206)",
-    });
-    expect(container.querySelector("svg")).toBeNull();
-    expect(container.querySelectorAll("img")).toHaveLength(1);
+    expect(container.querySelectorAll("canvas")).toHaveLength(1);
+    expect(
+      screen.getByRole("img", { name: /left sleeve studio-rendered product/i }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: /left sleeve studio preview/i })).toBeInTheDocument();
+    expect(
+      screen.queryByText(/studio photo needed|upload .* product photo/i),
+    ).not.toBeInTheDocument();
   });
 
-  it("keeps the active view usable when a studio photo has not been supplied", () => {
-    function MissingPhoto() {
-      const [view, setView] = useState<GarmentView>("Front");
-      return (
-        <GarmentStudio3D
-          garment={{ id: "custom-style", name: "Custom style" }}
-          primary="#165DCE"
-          trim="#F5F5F4"
-          sleeveColor="#165DCE"
-          cuffColor="#F5F5F4"
-          panelColor="#14213D"
-          stripeColor="#FF6A00"
-          stripeWidth={3}
-          addPanels={false}
-          addStripes={false}
-          addLogo={false}
-          addBackPrint={false}
-          gsm="220 GSM"
-          brand=""
-          placement="Left Chest"
-          logoDataUrl={null}
-          logo={{ size: 38, x: 0, y: 0, rotation: 0 }}
-          backName=""
-          backNumber=""
-          view={view}
-          activeZone="Body"
-          photo={null}
-          masks={{}}
-          onPhotoUpload={() => undefined}
-          onMaskUpload={() => undefined}
-          onZoneSelect={() => undefined}
-          onViewChange={setView}
-          onLogoPlace={() => undefined}
-          onLogoRotate={() => undefined}
-        />
-      );
-    }
-    render(<MissingPhoto />);
+  it("keeps non-sleeved products to front and back views", () => {
+    render(<StudioHarness garmentId="boxing-gloves" />);
 
-    expect(screen.getByText("Studio photo needed")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Left Sleeve" }));
-    expect(screen.getByLabelText("Upload Left Sleeve product photo")).toBeInTheDocument();
+    expect(screen.getAllByRole("button")).toHaveLength(2);
+    expect(screen.getByRole("button", { name: "Palm" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Back" })).toBeInTheDocument();
   });
 });

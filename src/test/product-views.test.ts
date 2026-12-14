@@ -4,7 +4,6 @@ import { createElement } from "react";
 import { ProductThumbnail } from "@/components/portal-ui";
 import { products } from "@/lib/kitflow-data";
 import { getProductViews, isGarmentProductId } from "@/lib/product-views";
-import { getProductPhotography, getProductPhotographyCount } from "@/lib/product-photography";
 
 describe("B2B product mockup catalog", () => {
   it("provides 31 uniquely selectable product styles across all three categories", () => {
@@ -17,40 +16,26 @@ describe("B2B product mockup catalog", () => {
   });
 
   it("only exposes sleeve views for products that have sleeves", () => {
-    expect(getProductViews("hoodie")).toContain("Left Sleeve");
-    expect(getProductViews("boxing-gloves")).not.toContain("Left Sleeve");
-    expect(getProductViews("duffel")).not.toContain("Right Sleeve");
+    expect(getProductViews("hoodie")).toEqual(["Front", "Back", "Left Sleeve", "Right Sleeve"]);
+    expect(getProductViews("boxing-gloves")).toEqual(["Front", "Back"]);
+    expect(getProductViews("duffel")).toEqual(["Front", "Back"]);
   });
 
-  it("only assigns distinct reference photography where an asset is available", () => {
-    const assignedPhotos = products.flatMap((product) => {
-      const photo = getProductPhotography(product.garmentId);
-      if (!photo) return [];
-      expect(photo.src).toMatch(/^https:\/\/images\.unsplash\.com\/photo-/);
-      expect(photo.alt.length).toBeGreaterThan(0);
-      return [photo.src];
-    });
-    expect(new Set(assignedPhotos).size).toBe(assignedPhotos.length);
-    expect(getProductPhotographyCount()).toBe(assignedPhotos.length);
-    expect(assignedPhotos.length).toBeLessThan(products.length);
-  });
+  it("renders a generated studio visual for every product on first mount", () => {
+    const { container } = render(
+      createElement(
+        "div",
+        null,
+        ...products.map((product) =>
+          createElement(ProductThumbnail, { key: product.id, productId: product.id }),
+        ),
+      ),
+    );
 
-  it("renders a photographic catalog thumbnail instead of the technical SVG", () => {
-    const { container } = render(createElement(ProductThumbnail, { productId: "p1" }));
-    const hoodiePhoto = getProductPhotography("hoodie");
-
+    expect(container.querySelectorAll("canvas")).toHaveLength(products.length);
     expect(
-      screen.getByRole("img", { name: "Gray fleece hoodie photographed from the back" }),
-    ).toHaveAttribute("src", hoodiePhoto?.src);
-    expect(container.querySelector("svg")).toBeNull();
-  });
-
-  it("shows a clear pending-photo placeholder when a product has no studio asset", () => {
-    render(createElement(ProductThumbnail, { productId: "p30" }));
-
-    expect(
-      screen.getByRole("img", { name: "Studio photo pending for Weightlifting Belt" }),
+      screen.getByRole("img", { name: "Weightlifting Belt studio product visual" }),
     ).toBeInTheDocument();
-    expect(screen.getByText("Studio photo pending")).toBeInTheDocument();
+    expect(screen.queryByText(/studio photo pending|studio photo needed/i)).not.toBeInTheDocument();
   });
 });

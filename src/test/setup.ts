@@ -1,5 +1,10 @@
 import "@testing-library/jest-dom/vitest";
 
+Object.defineProperty(HTMLCanvasElement.prototype, "getContext", {
+  configurable: true,
+  value: () => null,
+});
+
 Object.defineProperty(window, "scrollTo", {
   writable: true,
   value: () => {},

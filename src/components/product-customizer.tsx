@@ -75,9 +75,7 @@ type LogoPlacementName =
   | "Sleeve"
   | "Back"
   | "Left Sleeve"
-  | "Right Sleeve"
-  | "Right Side"
-  | "Left Side";
+  | "Right Sleeve";
 type LogoViewSpec = {
   placement: LogoPlacementName;
   x: number;
@@ -111,7 +109,9 @@ export type MakerSheetSpec = {
   photoByView?: Partial<Record<GarmentView, string>>;
   masksByView?: Partial<Record<GarmentView, ProductMasks>>;
   customizeSleeves: boolean;
+  sleeveLength: SleeveLength;
   sleeveStyle: SleeveStyle;
+  cuffStyle: CuffStyle;
   sleeveColor: ColorSpec;
   cuffColor: ColorSpec;
   addPanels: boolean;
@@ -133,7 +133,9 @@ export type MakerSheetSpec = {
   techPack?: TechPackDetails | null;
 };
 
-type SleeveStyle = "Short Sleeve" | "Raglan Sleeve" | "Long Sleeve" | "Sleeveless";
+type SleeveLength = "Half Sleeve" | "Full Sleeve" | "Sleeveless";
+type SleeveStyle = "Set-In Sleeve (Standard)" | "Raglan Sleeve" | "Drop-Shoulder / Oversized";
+type CuffStyle = "Ribbed Knit Cuff" | "Clean Hemmed Cuff";
 type PanelStyle = "Side Mesh Panels" | "Shoulder Yoke" | "Chest Color-Block";
 type StripeStyle =
   "Shoulder Piping" | "Center Racing Stripe" | "Chest Band" | "Double Cuff Stripes";
@@ -592,10 +594,14 @@ const logoPlacements = [
   "Back",
   "Left Sleeve",
   "Right Sleeve",
-  "Right Side",
-  "Left Side",
 ] as const;
-const sleeveStyles: SleeveStyle[] = ["Short Sleeve", "Raglan Sleeve", "Long Sleeve", "Sleeveless"];
+const sleeveLengths: SleeveLength[] = ["Half Sleeve", "Full Sleeve", "Sleeveless"];
+const sleeveStyles: SleeveStyle[] = [
+  "Set-In Sleeve (Standard)",
+  "Raglan Sleeve",
+  "Drop-Shoulder / Oversized",
+];
+const cuffStyles: CuffStyle[] = ["Ribbed Knit Cuff", "Clean Hemmed Cuff"];
 const panelStyles: PanelStyle[] = ["Side Mesh Panels", "Shoulder Yoke", "Chest Color-Block"];
 const stripeStyles: StripeStyle[] = [
   "Shoulder Piping",
@@ -606,11 +612,25 @@ const stripeStyles: StripeStyle[] = [
 const sizeBreakdown = { S: 2, M: 4, L: 5, XL: 5, XXL: 2 };
 const minOrderQuantity = 50;
 const estimatedLeadTime = "7–10 days after artwork approval";
+const defaultSleeveLength = (garmentId: string): SleeveLength => {
+  if (!getProductViews(garmentId).includes("Left Sleeve")) return "Sleeveless";
+  return ["hoodie", "zip-hoodie", "sweatshirt", "track", "varsity-jacket", "biker-jacket", "racing-suit", "windbreaker", "moto-racing-jacket"].includes(garmentId)
+    ? "Full Sleeve"
+    : "Half Sleeve";
+};
 const urduFactoryReplacements: [RegExp, string][] = [
   [/4[- ]needle/gi, "چار سوئی کی سلائی"],
   [/overlock/gi, "اوورلاک سلائی"],
   [/coverstitch/gi, "کور اسٹیچ سلائی"],
   [/flatlock/gi, "فلیٹ لاک سلائی"],
+  [/half sleeve/gi, "آدھی آستین"],
+  [/full sleeve/gi, "پوری آستین"],
+  [/sleeveless/gi, "بغیر آستین"],
+  [/set-in sleeve \(standard\)/gi, "معیاری سیٹ اِن آستین"],
+  [/raglan sleeve/gi, "رگلان آستین"],
+  [/drop-shoulder \/ oversized/gi, "ڈراپ شولڈر، کشادہ انداز"],
+  [/ribbed knit cuff/gi, "رب والی بُنی ہوئی کف"],
+  [/clean hemmed cuff/gi, "سادہ موڑا ہوا کنارہ"],
   [/stitch(?:ing)?/gi, "سلائی"],
   [/seam/gi, "جوڑ"],
   [/hem/gi, "کنارہ موڑ کر سلائی"],
@@ -698,9 +718,7 @@ export function createDemoMakerSheet(): MakerSheetSpec {
   const accent = { hex: "#FF6A00", pantone: "151 C" };
   const logoPlacements: MakerSheetSpec["logoPlacements"] = {
     Front: { placement: "Left Chest", x: -0.2, y: 0.36, size: 38, rotation: 0 },
-    "Right Side": { placement: "Right Side", x: 0, y: 0.12, size: 38, rotation: 0 },
     Back: { placement: "Back", x: 0, y: 0.3, size: 38, rotation: 0 },
-    "Left Side": { placement: "Left Side", x: 0, y: 0.12, size: 38, rotation: 0 },
     "Left Sleeve": { placement: "Left Sleeve", x: 0, y: 0.25, size: 38, rotation: 0 },
     "Right Sleeve": { placement: "Right Sleeve", x: 0, y: 0.25, size: 38, rotation: 0 },
   };
@@ -729,7 +747,9 @@ export function createDemoMakerSheet(): MakerSheetSpec {
     photoByView: {},
     masksByView: {},
     customizeSleeves: false,
-    sleeveStyle: "Long Sleeve",
+    sleeveLength: "Full Sleeve",
+    sleeveStyle: "Set-In Sleeve (Standard)",
+    cuffStyle: "Ribbed Knit Cuff",
     sleeveColor: primary,
     cuffColor: trim,
     addPanels: false,
@@ -849,6 +869,9 @@ function isShareableMakerSheet(value: unknown): value is MakerSheetSpec {
     typeof value["material"] === "string" &&
     typeof value["gsm"] === "string" &&
     typeof value["stitching"] === "string" &&
+    sleeveLengths.includes(value["sleeveLength"] as SleeveLength) &&
+    sleeveStyles.includes(value["sleeveStyle"] as SleeveStyle) &&
+    cuffStyles.includes(value["cuffStyle"] as CuffStyle) &&
     typeof value["addLogo"] === "boolean" &&
     typeof value["addBackPrint"] === "boolean" &&
     typeof value["backName"] === "string" &&
@@ -944,7 +967,7 @@ function formatSheetText(sheet: MakerSheetSpec) {
     `Back name and number: ${sheet.addBackPrint ? `${sheet.backName || "—"} / ${sheet.backNumber || "—"}` : "not requested"}`,
     `Material: ${sheet.material} · Fabric GSM: ${sheet.gsm}`,
     `Garment measurements: ${sheet.techPack?.measurements.join(" | ") || "Not supplied; confirm graded measurements with factory."}`,
-    `Sleeve customization: ${sheet.customizeSleeves ? `${sheet.sleeveStyle} · sleeve ${sheet.sleeveColor.hex}` : "off"} · cuff ${sheet.cuffColor.hex}`,
+    `Sleeves: ${sheet.sleeveLength} · ${sheet.sleeveStyle} · ${sheet.cuffStyle} · sleeve ${sheet.customizeSleeves ? sheet.sleeveColor.hex : sheet.primary.hex} · cuff ${sheet.cuffColor.hex}`,
     `Cut-and-sew panels: ${sheet.addPanels ? `${sheet.panelStyle} · ${sheet.panelColor.hex}` : "off"}`,
     `Stripes / piping: ${sheet.addStripes ? `${sheet.stripeStyle} · ${sheet.stripeColor.hex} · ${sheet.stripeWidth === 3 ? "Thin Piping" : "Bold Stripe"}` : "off"}`,
     `2D garment specifications supplied for ${sheet.viewSpecs.join(" and ")}; current view: ${sheet.view}`,
@@ -993,13 +1016,16 @@ export function MakerSheetViews({ sheet }: { sheet: MakerSheetSpec }) {
             <GarmentStudio3D
               key={view}
               garment={{ id: sheet.garmentId, name: sheet.product }}
+              visualGarmentId={sheet.garmentId === "custom-style" ? "tee" : sheet.garmentId}
               primary={sheet.primary.hex}
               trim={sheet.trim.hex}
               sleeveColor={sheet.customizeSleeves ? sheet.sleeveColor.hex : sheet.primary.hex}
               cuffColor={sheet.cuffColor.hex}
               panelColor={sheet.panelColor.hex}
               stripeColor={sheet.stripeColor.hex}
-              sleeveStyle={sheet.customizeSleeves ? sheet.sleeveStyle : "Short Sleeve"}
+              sleeveLength={sheet.sleeveLength}
+              sleeveStyle={sheet.sleeveStyle}
+              cuffStyle={sheet.cuffStyle}
               panelStyle={sheet.panelStyle}
               stripeStyle={sheet.stripeStyle}
               stripeWidth={sheet.stripeWidth}
@@ -1016,10 +1042,6 @@ export function MakerSheetViews({ sheet }: { sheet: MakerSheetSpec }) {
               backNumber={sheet.backNumber}
               view={view}
               activeZone="Body"
-              photo={sheet.photoByView?.[view] ?? null}
-              masks={sheet.masksByView?.[view] ?? {}}
-              onPhotoUpload={() => undefined}
-              onMaskUpload={() => undefined}
               readOnly
               onZoneSelect={() => undefined}
               onViewChange={() => undefined}
@@ -1134,7 +1156,7 @@ export function MakerSheetCard({
   };
 
   const copySummary = async () => {
-    const summary = `Sample request ${sheet.sku}: ${sheet.product}, ${sheet.material}, ${sheet.gsm}. Body ${sheet.primary.pantone}; sleeves ${sheet.customizeSleeves ? sheet.sleeveStyle : "standard"}; panels ${sheet.addPanels ? sheet.panelStyle : "off"}; stripes ${sheet.addStripes ? sheet.stripeStyle : "off"}. Technical views: ${sheet.viewSpecs.join(", ")}. Back print ${sheet.addBackPrint ? `${sheet.backName || "—"} / ${sheet.backNumber || "—"}` : "off"}. Est. FOB $${sheet.fobUsd.toFixed(2)}/pc. Specs are indicative; please confirm final quote.`;
+    const summary = `Sample request ${sheet.sku}: ${sheet.product}, ${sheet.material}, ${sheet.gsm}. Body ${sheet.primary.pantone}; sleeves ${sheet.sleeveLength}, ${sheet.sleeveStyle}, ${sheet.cuffStyle}; panels ${sheet.addPanels ? sheet.panelStyle : "off"}; stripes ${sheet.addStripes ? sheet.stripeStyle : "off"}. Technical views: ${sheet.viewSpecs.join(", ")}. Back print ${sheet.addBackPrint ? `${sheet.backName || "-"} / ${sheet.backNumber || "-"}` : "off"}. Est. FOB $${sheet.fobUsd.toFixed(2)}/pc. Specs are indicative; please confirm final quote.`;
     try {
       await navigator.clipboard.writeText(summary);
       toast.success("Buyer summary copied for WhatsApp");
@@ -1172,6 +1194,12 @@ export function MakerSheetCard({
         <MakerSheetViews sheet={sheet} />
         <section className="mt-4 rounded-xl border border-sky-200 bg-sky-50/70 p-4 dark:border-sky-950 dark:bg-sky-950/20">
           <h4 className="font-bold">Factory notes · کارخانہ کاریگر شیٹ</h4>
+          <p className="mt-2 text-sm">
+            Sleeve length: {sheet.sleeveLength} · Construction: {sheet.sleeveStyle} · Cuff finish: {sheet.cuffStyle}
+          </p>
+          <p className="font-urdu text-sm leading-loose" dir="rtl" lang="ur-PK">
+            آستین کی لمبائی: {translateFactoryTerms(sheet.sleeveLength)} · آستین کی سلائی: {translateFactoryTerms(sheet.sleeveStyle)} · کف کی تکمیل: {translateFactoryTerms(sheet.cuffStyle)}
+          </p>
           <p className="mt-2 font-urdu text-sm leading-loose" dir="rtl" lang="ur-PK">
             کپڑا: {sheet.material} · وزن: {sheet.gsm}۔ کپڑا کاٹنے سے پہلے تمام پینلز، رخ اور سائز
             اصل ٹیک پیک کے مطابق نشان زد کریں۔
@@ -1196,17 +1224,6 @@ export function MakerSheetCard({
                 </p>
                 <p className="mt-1 text-xs text-muted-foreground">{sheet.techPack.sourceFile}</p>
               </div>
-              {sheet.photoByView?.[sheet.view] ? (
-                <img
-                  src={sheet.photoByView?.[sheet.view]}
-                  alt={`${sheet.product} ${sheet.view.toLowerCase()} reference`}
-                  className="h-52 w-full max-w-48 rounded-lg bg-slate-100 object-contain"
-                />
-              ) : (
-                <div className="grid h-52 w-full max-w-48 place-items-center rounded-lg border border-dashed text-center text-xs text-muted-foreground">
-                  Studio photo pending
-                </div>
-              )}
             </div>
             <div className="mt-3 grid gap-2 sm:grid-cols-2">
               <UrduSpec
@@ -1280,7 +1297,7 @@ export function MakerSheetCard({
               Construction details
             </p>
             <p className="mt-1 font-semibold">
-              {sheet.customizeSleeves ? `${sheet.sleeveStyle} sleeves` : "Standard sleeves"} ·{" "}
+              {sheet.sleeveLength} · {sheet.sleeveStyle} · {sheet.cuffStyle} ·{" "}
               {sheet.addPanels ? sheet.panelStyle : "No panels"} ·{" "}
               {sheet.addStripes
                 ? `${sheet.stripeStyle} (${sheet.stripeWidth === 3 ? "Thin Piping" : "Bold Stripe"})`
@@ -1461,7 +1478,9 @@ export function ProductCustomizer({
   const [addStripes, setAddStripes] = useState(false);
   const [addLogo, setAddLogo] = useState(false);
   const [addBackPrint, setAddBackPrint] = useState(false);
-  const [sleeveStyle, setSleeveStyle] = useState<SleeveStyle>("Short Sleeve");
+  const [sleeveLength, setSleeveLength] = useState<SleeveLength>(defaultSleeveLength(initialGarment.id));
+  const [sleeveStyle, setSleeveStyle] = useState<SleeveStyle>("Set-In Sleeve (Standard)");
+  const [cuffStyle, setCuffStyle] = useState<CuffStyle>("Ribbed Knit Cuff");
   const [panelStyle, setPanelStyle] = useState<PanelStyle>("Side Mesh Panels");
   const [stripeStyle, setStripeStyle] = useState<StripeStyle>("Shoulder Piping");
   const [stripeWidth, setStripeWidth] = useState(3);
@@ -1469,9 +1488,7 @@ export function ProductCustomizer({
   const [logoDataUrl, setLogoDataUrl] = useState<string | null>(null);
   const [logoByView, setLogoByView] = useState<Record<GarmentView, LogoViewSpec>>({
     Front: { placement: "Left Chest", x: -0.2, y: 0.36, size: 38, rotation: 0 },
-    "Right Side": { placement: "Right Side", x: 0, y: 0.12, size: 38, rotation: 0 },
     Back: { placement: "Back", x: 0, y: 0.3, size: 38, rotation: 0 },
-    "Left Side": { placement: "Left Side", x: 0, y: 0.12, size: 38, rotation: 0 },
     "Left Sleeve": { placement: "Left Sleeve", x: 0, y: 0.25, size: 38, rotation: 0 },
     "Right Sleeve": { placement: "Right Sleeve", x: 0, y: 0.25, size: 38, rotation: 0 },
   });
@@ -1497,6 +1514,9 @@ export function ProductCustomizer({
   const [techPack, setTechPack] = useState<TechPackDetails | null>(null);
   const [isExtractingPdf, setIsExtractingPdf] = useState(false);
   const currentLogo = logoByView[view];
+  useEffect(() => {
+    setSleeveLength(defaultSleeveLength(garmentId));
+  }, [garmentId]);
   const listedProduct = products.find((item) => item.garmentId === garment.id);
   const productTemplate = createProductTemplate(
     {
@@ -1718,8 +1738,6 @@ export function ProductCustomizer({
   };
   const chooseLogoPlacement = (next: LogoPlacementName) => {
     const targetView =
-      next === "Right Side" ||
-      next === "Left Side" ||
       next === "Left Sleeve" ||
       next === "Right Sleeve"
         ? next
@@ -1784,7 +1802,9 @@ export function ProductCustomizer({
     photoByView: { ...photoByView },
     masksByView: { ...masksByView },
     customizeSleeves,
+    sleeveLength,
     sleeveStyle,
+    cuffStyle,
     sleeveColor: getColorSpec(sleeveColor),
     cuffColor: getColorSpec(cuffColor),
     addPanels,
@@ -1883,8 +1903,8 @@ export function ProductCustomizer({
           Garment Studio & Tech Pack
         </h2>
         <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-          Upload product photos and aligned zone masks, customize each view, place artwork, and
-          share construction specifications with your factory.
+          Configure product construction and colors, place artwork, and share bilingual factory
+          specifications.
         </p>
       </div>
       <div className="grid gap-5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:grid-cols-2 lg:p-6">
@@ -1916,7 +1936,7 @@ export function ProductCustomizer({
                 >
                   <SelectValue />
                 </SelectTrigger>
-                <SelectContent>
+                <SelectContent className="z-50 border-slate-700 bg-[#111827] text-white">
                   {productCategories.map((item) => (
                     <SelectItem key={item} value={item}>
                       {item}
@@ -1953,15 +1973,13 @@ export function ProductCustomizer({
                 >
                   <SelectValue />
                 </SelectTrigger>
-                <SelectContent>
+                <SelectContent className="z-50 border-slate-700 bg-[#111827] text-white">
                   {categoryGarments.map((item) => (
                     <SelectItem key={item.id} value={item.id}>
                       {item.name}
                     </SelectItem>
                   ))}
-                  <SelectItem value="custom-style">
-                    + Custom Style / Upload Reference Photo
-                  </SelectItem>
+                  <SelectItem value="custom-style">+ Custom Product Style</SelectItem>
                 </SelectContent>
               </Select>
             </label>
@@ -1992,7 +2010,7 @@ export function ProductCustomizer({
               <SelectTrigger className="mt-2 h-11" aria-label="Fabric GSM or material">
                 <SelectValue />
               </SelectTrigger>
-              <SelectContent>
+              <SelectContent className="z-50 border-slate-700 bg-[#111827] text-white">
                 {garment.materials.map((option, index) => (
                   <SelectItem key={option.label} value={String(index)}>
                     {option.label}
@@ -2005,13 +2023,16 @@ export function ProductCustomizer({
             <p className="mb-2 text-sm font-bold">3 · Live mockup studio preview</p>
             <GarmentStudio3D
               garment={garment}
+              visualGarmentId={selectedGarment.id}
               primary={primary}
               trim={trim}
               sleeveColor={customizeSleeves ? sleeveColor : primary}
               cuffColor={cuffColor}
               panelColor={panelColor}
               stripeColor={stripeColor}
-              sleeveStyle={customizeSleeves ? sleeveStyle : "Short Sleeve"}
+              sleeveLength={sleeveLength}
+              sleeveStyle={sleeveStyle}
+              cuffStyle={cuffStyle}
               panelStyle={panelStyle}
               stripeStyle={stripeStyle}
               stripeWidth={stripeWidth}
@@ -2093,10 +2114,14 @@ export function ProductCustomizer({
                   aria-label="Customize Sleeves"
                 />
               </label>
-              {customizeSleeves && (
-                <div className="space-y-3 border-t border-slate-200 pt-3 dark:border-slate-700">
-                  <p className="text-sm font-semibold">Sleeve style</p>
-                  {renderChoices(sleeveStyles, sleeveStyle, setSleeveStyle, "Sleeves")}
+              <div className="space-y-3 border-t border-slate-200 pt-3 dark:border-slate-700">
+                <p className="text-sm font-semibold">Sleeve length</p>
+                {renderChoices(sleeveLengths, sleeveLength, setSleeveLength, "Sleeves")}
+                <p className="text-sm font-semibold">Sleeve construction</p>
+                {renderChoices(sleeveStyles, sleeveStyle, setSleeveStyle, "Sleeves")}
+                <p className="text-sm font-semibold">Cuff finish</p>
+                {renderChoices(cuffStyles, cuffStyle, setCuffStyle, "Sleeves")}
+                {customizeSleeves && (
                   <ColorControl
                     label="Sleeve color"
                     value={sleeveColor}
@@ -2106,8 +2131,8 @@ export function ProductCustomizer({
                       setSheet(null);
                     }}
                   />
-                </div>
-              )}
+                )}
+              </div>
             </fieldset>
             <fieldset id="editor-panels" className={`${editorClass("Panels")} space-y-3`}>
               <legend className="px-1 text-sm font-semibold">Cut-and-sew options</legend>

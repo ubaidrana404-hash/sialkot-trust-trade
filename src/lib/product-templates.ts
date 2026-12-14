@@ -25,17 +25,13 @@ export function createProductTemplate(
     ...product,
     views: {
       Front: views.Front ?? null,
-      "Right Side": views["Right Side"] ?? null,
       Back: views.Back ?? null,
-      "Left Side": views["Left Side"] ?? null,
       "Left Sleeve": views["Left Sleeve"] ?? null,
       "Right Sleeve": views["Right Sleeve"] ?? null,
     },
     masks: {
       Front: masks.Front ?? {},
-      "Right Side": masks["Right Side"] ?? {},
       Back: masks.Back ?? {},
-      "Left Side": masks["Left Side"] ?? {},
       "Left Sleeve": masks["Left Sleeve"] ?? {},
       "Right Sleeve": masks["Right Sleeve"] ?? {},
     },
