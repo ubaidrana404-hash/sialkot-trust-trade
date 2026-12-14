@@ -979,6 +979,18 @@ export function Garment3DPreview({ sheet }: { sheet: MakerSheetSpec }) {
             {renderError}
           </div>
         )}
+        {!renderError && sheet.photoByView?.[activeView] && (
+          <figure className="absolute right-4 top-4 w-28 overflow-hidden rounded-lg border border-white/20 bg-[#111827]/90 p-1.5 shadow-lg sm:right-6 sm:top-6 sm:w-40">
+            <img
+              src={sheet.photoByView?.[activeView]}
+              alt={`${sheet.product} ${activeView.toLowerCase()} source photo`}
+              className="aspect-[4/5] w-full rounded object-contain"
+            />
+            <figcaption className="pt-1 text-center text-[9px] font-semibold text-slate-200">
+              {activeView} photo reference
+            </figcaption>
+          </figure>
+        )}
         {!renderError && (
           <div className="pointer-events-none absolute bottom-4 left-0 right-0 text-center text-xs text-slate-400">
             {getProductViewLabel(sheet.garmentId, activeView)} view · {sheet.gsm} ·{" "}

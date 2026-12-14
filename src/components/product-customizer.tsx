@@ -14,7 +14,14 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { GarmentStudio3D } from "@/components/garment-studio-3d";
 import { getProductViews } from "@/lib/product-views";
+import { products } from "@/lib/kitflow-data";
 import { GARMENT_VIEWS, type GarmentSurface, type GarmentView } from "@/lib/garment-views";
+import {
+  GARMENT_ZONES,
+  type GarmentZone,
+  type ProductMasks,
+  createProductTemplate,
+} from "@/lib/product-templates";
 import type { TechPackDetails } from "@/lib/tech-pack-pdf";
 import {
   Dialog,
@@ -83,6 +90,9 @@ export type MakerSheetSpec = {
   sku: string;
   garmentId: string;
   product: string;
+  category?: ProductCategory;
+  moq?: number;
+  basePrice?: number;
   brand: string;
   primary: ColorSpec;
   trim: ColorSpec;
@@ -98,6 +108,8 @@ export type MakerSheetSpec = {
   logoRotation: number;
   logoSurface: GarmentSurface;
   logoPlacements: Record<GarmentView, LogoViewSpec>;
+  photoByView?: Partial<Record<GarmentView, string>>;
+  masksByView?: Partial<Record<GarmentView, ProductMasks>>;
   customizeSleeves: boolean;
   sleeveStyle: SleeveStyle;
   sleeveColor: ColorSpec;
@@ -398,6 +410,160 @@ const garments: [Garment, ...Garment[]] = [
         1250,
         "Reinforced handles · bound seams",
       ],
+      [
+        "oversized-hoodie",
+        "Oversized Drop-Shoulder Hoodie",
+        "Oversized hoodie",
+        "Clothing & Streetwear",
+        "380 GSM Cotton Fleece",
+        "380 GSM",
+        16.5,
+        820,
+        "Dropped shoulder · double-needle hems",
+      ],
+      [
+        "oversized-tee",
+        "Oversized Heavyweight Tee",
+        "Heavyweight oversized tee",
+        "Clothing & Streetwear",
+        "280 GSM Combed Cotton",
+        "280 GSM",
+        7.4,
+        360,
+        "Reinforced rib neck · coverstitch hems",
+      ],
+      [
+        "raglan-tee",
+        "Raglan T-Shirt",
+        "Raglan tee",
+        "Clothing & Streetwear",
+        "220 GSM Cotton Jersey",
+        "220 GSM",
+        6.2,
+        320,
+        "Raglan sleeve seams · coverstitch hems",
+      ],
+      [
+        "track-pants",
+        "Track Pants",
+        "Track pants",
+        "Clothing & Streetwear",
+        "220 GSM Polyester Tricot",
+        "220 GSM",
+        10.8,
+        560,
+        "Elastic waist · reinforced side seams",
+      ],
+      [
+        "shorts",
+        "Athletic Shorts",
+        "Athletic shorts",
+        "Clothing & Streetwear",
+        "140 GSM Polyester Mesh",
+        "140 GSM",
+        6.8,
+        320,
+        "Elastic waist · mesh lining",
+      ],
+      [
+        "cricket-kit",
+        "Cricket Kit",
+        "Cricket kit",
+        "Sportswear & Team Kits",
+        "160 GSM Performance Polyester",
+        "160 GSM",
+        18.5,
+        760,
+        "Moisture-wicking mesh · reinforced seams",
+      ],
+      [
+        "baseball-jersey",
+        "Baseball Jersey",
+        "Baseball jersey",
+        "Sportswear & Team Kits",
+        "180 GSM Polyester Mesh",
+        "180 GSM",
+        15.2,
+        690,
+        "Button-front placket · contrast piping",
+      ],
+      [
+        "ice-hockey-jersey",
+        "Ice Hockey Jersey",
+        "Ice hockey jersey",
+        "Sportswear & Team Kits",
+        "240 GSM Heavy Polyester Mesh",
+        "240 GSM",
+        27,
+        1080,
+        "Reinforced yoke · heavy mesh seams",
+      ],
+      [
+        "american-football-jersey",
+        "American Football Jersey",
+        "American football jersey",
+        "Sportswear & Team Kits",
+        "240 GSM Performance Mesh",
+        "240 GSM",
+        29,
+        1150,
+        "Reinforced shoulder seams · padded-fit cut",
+      ],
+      [
+        "windbreaker",
+        "Windbreaker Jacket",
+        "Windbreaker",
+        "Sportswear & Team Kits",
+        "Ripstop Polyester Shell",
+        "Lightweight",
+        19.5,
+        760,
+        "Water-resistant shell · bound seams",
+      ],
+      [
+        "mma-fight-shorts",
+        "MMA Fight Shorts",
+        "MMA shorts",
+        "Sportswear & Team Kits",
+        "Microfiber Polyester",
+        "Lightweight",
+        12.5,
+        520,
+        "Reinforced seams · hook-and-loop closure",
+      ],
+      [
+        "mma-gloves",
+        "MMA Sparring Gloves",
+        "MMA gloves",
+        "Leather Products",
+        "Premium Cowhide · Multi-Layer Foam",
+        "Open-finger",
+        18,
+        680,
+        "Padded knuckles · reinforced palm stitching",
+      ],
+      [
+        "weightlifting-belt",
+        "Weightlifting Belt",
+        "Leather lifting belt",
+        "Leather Products",
+        "4 mm Full-Grain Leather",
+        "4 mm",
+        22,
+        760,
+        "Reinforced buckle · stitched edges",
+      ],
+      [
+        "moto-racing-jacket",
+        "Leather Moto Racing Jacket",
+        "Moto racing jacket",
+        "Leather Products",
+        "1.3mm Race-Grade Cowhide",
+        "1.3 mm",
+        92,
+        2300,
+        "Pre-curved panels · reinforced safety seams",
+      ],
     ] as const
   ).map(([id, name, shortName, category, label, gsm, fobUsd, laborPkr, stitch]) =>
     createCatalogProduct(id, name, shortName, category, label, gsm, fobUsd, laborPkr, stitch),
@@ -499,6 +665,33 @@ function newSku() {
   return `KF-${new Date().toISOString().slice(2, 10).replaceAll("-", "")}-${suffix}`;
 }
 
+async function compressProductPhoto(file: File) {
+  const source = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") resolve(reader.result);
+      else reject(new Error("Could not read the selected product photo."));
+    };
+    reader.onerror = () =>
+      reject(reader.error ?? new Error("Could not read the selected product photo."));
+    reader.readAsDataURL(file);
+  });
+  const image = new Image();
+  await new Promise<void>((resolve, reject) => {
+    image.onload = () => resolve();
+    image.onerror = () => reject(new Error("The selected product photo is not a valid image."));
+    image.src = source;
+  });
+  const scale = Math.min(1, 1600 / Math.max(image.naturalWidth, image.naturalHeight));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+  canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("Could not prepare the product photo preview.");
+  context.drawImage(image, 0, 0, canvas.width, canvas.height);
+  return canvas.toDataURL("image/jpeg", 0.88);
+}
+
 export function createDemoMakerSheet(): MakerSheetSpec {
   const primary = { hex: "#165DCE", pantone: "2728 C" };
   const trim = { hex: "#F5F5F4", pantone: "663 C" };
@@ -515,6 +708,9 @@ export function createDemoMakerSheet(): MakerSheetSpec {
     sku: "DEMO-KF-001",
     garmentId: "hoodie",
     product: "Pullover Hoodie",
+    category: "Clothing & Streetwear",
+    moq: 100,
+    basePrice: 11.5,
     brand: "Sialkot sample",
     primary,
     trim,
@@ -530,6 +726,8 @@ export function createDemoMakerSheet(): MakerSheetSpec {
     logoRotation: 0,
     logoSurface: "Front",
     logoPlacements,
+    photoByView: {},
+    masksByView: {},
     customizeSleeves: false,
     sleeveStyle: "Long Sleeve",
     sleeveColor: primary,
@@ -562,6 +760,29 @@ function isShareableMakerSheet(value: unknown): value is MakerSheetSpec {
   if (!isRecord(value)) return false;
   const placements = value["logoPlacements"];
   if (!isRecord(placements)) return false;
+  const isImageData = (image: unknown) =>
+    typeof image === "string" && /^data:image\/(?:png|jpeg|webp);base64,/i.test(image);
+  const isPhotoMap = (photos: unknown) =>
+    photos === undefined ||
+    (isRecord(photos) &&
+      Object.entries(photos).every(
+        ([view, image]) =>
+          GARMENT_VIEWS.some((knownView) => knownView === view) && isImageData(image),
+      ));
+  const isMaskMap = (masks: unknown) =>
+    masks === undefined ||
+    (isRecord(masks) &&
+      Object.entries(masks).every(
+        ([view, zoneMasks]) =>
+          GARMENT_VIEWS.some((knownView) => knownView === view) &&
+          isRecord(zoneMasks) &&
+          Object.entries(zoneMasks).every(
+            ([zone, image]) =>
+              GARMENT_ZONES.some((knownZone) => knownZone === zone) &&
+              typeof image === "string" &&
+              /^data:image\/png;base64,/i.test(image),
+          ),
+      ));
   const isColor = (candidate: unknown) =>
     isRecord(candidate) &&
     typeof candidate["hex"] === "string" &&
@@ -604,7 +825,19 @@ function isShareableMakerSheet(value: unknown): value is MakerSheetSpec {
     typeof value["sku"] === "string" &&
     typeof value["garmentId"] === "string" &&
     typeof value["product"] === "string" &&
+    (value["category"] === undefined ||
+      ["Clothing & Streetwear", "Sportswear & Team Kits", "Leather Products"].includes(
+        String(value["category"]),
+      )) &&
+    (value["moq"] === undefined ||
+      (typeof value["moq"] === "number" &&
+        Number.isSafeInteger(value["moq"]) &&
+        value["moq"] > 0)) &&
+    (value["basePrice"] === undefined ||
+      (typeof value["basePrice"] === "number" && Number.isFinite(value["basePrice"]))) &&
     typeof value["brand"] === "string" &&
+    isPhotoMap(value["photoByView"]) &&
+    isMaskMap(value["masksByView"]) &&
     GARMENT_VIEWS.every((view) => isLogoSpec(placements[view])) &&
     isColor(value["primary"]) &&
     isColor(value["trim"]) &&
@@ -695,7 +928,14 @@ function ColorControl({
 function formatSheetText(sheet: MakerSheetSpec) {
   const lines = [
     `SIALKOT MAKER SHEET · ${sheet.sku}`,
-    `Product: ${sheet.product} · 2D views: ${sheet.viewSpecs.join(" and ")}`,
+    `Product: ${sheet.product} · ${sheet.category ?? "Category pending"} · MOQ ${sheet.moq ?? minOrderQuantity} · base FOB $${(sheet.basePrice ?? sheet.fobUsd).toFixed(2)}`,
+    `2D views: ${sheet.viewSpecs.join(" and ")}`,
+    `Product photos supplied: ${Object.keys(sheet.photoByView ?? {}).join(", ") || "none · upload studio views before production"}`,
+    `Zone masks supplied: ${
+      Object.entries(sheet.masksByView ?? {})
+        .map(([view, masks]) => `${view} (${Object.keys(masks).join(", ")})`)
+        .join(" · ") || "none · color mapping is a visual reference only"
+    }`,
     `Brand: ${sheet.brand || "Unbranded sample"} · logo: ${sheet.addLogo ? `${sheet.logoPlacement} at X ${sheet.logoPositionX.toFixed(2)} / Y ${sheet.logoPositionY.toFixed(2)} on ${sheet.logoSurface}${sheet.logoDataUrl ? ` · uploaded artwork · ${sheet.logoSize}px` : " · brand text"}` : "not requested"}`,
     ...sheet.viewSpecs.map((view) => {
       const logo = sheet.logoPlacements[view];
@@ -712,7 +952,7 @@ function formatSheetText(sheet: MakerSheetSpec) {
     `Colors: Body ${sheet.primary.hex} / approx. Pantone ${sheet.primary.pantone}; Collar/cuff ${sheet.trim.hex} / approx. Pantone ${sheet.trim.pantone}`,
     `Sizes (S / M / L / XL / XXL): ${Object.values(sheet.sizeBreakdown).join(" / ")}`,
     `Estimated FOB: $${sheet.fobUsd.toFixed(2)} per pc · Karigar labor: PKR ${sheet.laborPkr.toLocaleString()} per pc`,
-    `Minimum order: ${minOrderQuantity} pcs · Estimated lead: ${estimatedLeadTime}`,
+    `Minimum order: ${sheet.moq ?? minOrderQuantity} pcs · Estimated lead: ${estimatedLeadTime}`,
     "Estimate only; final pricing and production specs require factory confirmation.",
   ];
   if (sheet.techPack) {
@@ -737,53 +977,6 @@ function formatSheetText(sheet: MakerSheetSpec) {
     );
   }
   return lines.join("\n");
-}
-
-function MakerSheetPreview({ sheet }: { sheet: MakerSheetSpec }) {
-  return (
-    <svg
-      viewBox="0 0 220 250"
-      role="img"
-      aria-label={`${sheet.product} technical flat preview`}
-      className="mx-auto h-52 w-full max-w-48"
-    >
-      <path
-        d="M88 25 Q110 39 132 25 L150 34 Q163 39 170 51 L190 78 L172 91 L156 75 L155 181 Q154 195 140 198 L80 198 Q66 195 65 181 L64 75 L48 91 L30 78 L50 51 Q57 39 70 34 Z"
-        fill={sheet.primary.hex}
-        stroke="#334155"
-        strokeWidth="2"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M88 27 Q98 38 110 38 Q122 38 132 27 L128 34 Q120 43 110 43 Q100 43 92 34 Z"
-        fill={sheet.trim.hex}
-        stroke="#526176"
-      />
-      {sheet.addBackPrint && (
-        <g textAnchor="middle" fill="#fff" fontFamily="sans-serif" fontWeight="700">
-          <text x="110" y="91" fontSize="8">
-            {sheet.backName.slice(0, 14).toUpperCase()}
-          </text>
-          <text x="110" y="150" fontSize="42">
-            {sheet.backNumber.slice(0, 3)}
-          </text>
-        </g>
-      )}
-      {!sheet.addBackPrint && sheet.addLogo && (
-        <g textAnchor="middle" fill="#fff" fontFamily="sans-serif" fontWeight="700">
-          <text x="110" y="108" fontSize="8">
-            {sheet.brand.slice(0, 12).toUpperCase()}
-          </text>
-        </g>
-      )}
-      <path
-        d="M77 192 Q110 197 143 192 M78 196 Q110 201 142 196"
-        fill="none"
-        stroke="#475569"
-        strokeWidth="1"
-      />
-    </svg>
-  );
 }
 
 export function MakerSheetViews({ sheet }: { sheet: MakerSheetSpec }) {
@@ -818,15 +1011,15 @@ export function MakerSheetViews({ sheet }: { sheet: MakerSheetSpec }) {
               brand={sheet.brand}
               placement={logo.placement}
               logoDataUrl={sheet.logoDataUrl}
-              logoSize={logo.size}
-              logoPositionX={logo.x}
-              logoPositionY={logo.y}
-              logoRotation={logo.rotation}
-              logoSurface={view}
+              logo={{ size: logo.size, x: logo.x, y: logo.y, rotation: logo.rotation }}
               backName={sheet.backName}
               backNumber={sheet.backNumber}
               view={view}
               activeZone="Body"
+              photo={sheet.photoByView?.[view] ?? null}
+              masks={sheet.masksByView?.[view] ?? {}}
+              onPhotoUpload={() => undefined}
+              onMaskUpload={() => undefined}
               readOnly
               onZoneSelect={() => undefined}
               onViewChange={() => undefined}
@@ -859,7 +1052,7 @@ function ReadOnlyBuyerPreview({ sheet }: { sheet: MakerSheetSpec }) {
         </div>
         <div className="rounded-lg border p-3">
           <p className="text-xs font-semibold uppercase text-muted-foreground">Minimum order</p>
-          <p className="mt-1 text-xl font-extrabold">{minOrderQuantity} pcs</p>
+          <p className="mt-1 text-xl font-extrabold">{sheet.moq ?? minOrderQuantity} pcs</p>
         </div>
         <div className="rounded-lg border p-3">
           <p className="text-xs font-semibold uppercase text-muted-foreground">Production lead</p>
@@ -964,7 +1157,8 @@ export function MakerSheetCard({
             </p>
             <h3 className="mt-1 text-xl font-extrabold">{sheet.product}</h3>
             <p className="mt-1 text-sm text-muted-foreground">
-              {sheet.sku} · {sheet.brand || "Unbranded sample"} · logo:{" "}
+              {sheet.sku} · {sheet.category ?? "Product"} · MOQ {sheet.moq ?? minOrderQuantity} ·{" "}
+              {sheet.brand || "Unbranded sample"} · logo:{" "}
               {sheet.addLogo
                 ? `${sheet.logoPlacement} · X ${sheet.logoPositionX.toFixed(2)} / Y ${sheet.logoPositionY.toFixed(2)} · ${sheet.logoSurface}${sheet.logoDataUrl ? ` · uploaded artwork (${sheet.logoSize}px)` : ""}`
                 : "not requested"}
@@ -1002,7 +1196,17 @@ export function MakerSheetCard({
                 </p>
                 <p className="mt-1 text-xs text-muted-foreground">{sheet.techPack.sourceFile}</p>
               </div>
-              <MakerSheetPreview sheet={sheet} />
+              {sheet.photoByView?.[sheet.view] ? (
+                <img
+                  src={sheet.photoByView?.[sheet.view]}
+                  alt={`${sheet.product} ${sheet.view.toLowerCase()} reference`}
+                  className="h-52 w-full max-w-48 rounded-lg bg-slate-100 object-contain"
+                />
+              ) : (
+                <div className="grid h-52 w-full max-w-48 place-items-center rounded-lg border border-dashed text-center text-xs text-muted-foreground">
+                  Studio photo pending
+                </div>
+              )}
             </div>
             <div className="mt-3 grid gap-2 sm:grid-cols-2">
               <UrduSpec
@@ -1170,7 +1374,7 @@ export function MakerSheetCard({
               ))}
             </div>
             <p className="mt-2 text-xs text-muted-foreground">
-              Minimum order: {minOrderQuantity} pcs · Estimated lead: {estimatedLeadTime}
+              Minimum order: {productTemplate.moq} pcs · Estimated lead: {estimatedLeadTime}
             </p>
           </div>
         </div>
@@ -1230,7 +1434,18 @@ export function ProductCustomizer({
     garments.find((item) => item.id === initialProductId) ?? garments[0];
   const [garmentId, setGarmentId] = useState(initialGarment.id);
   const [category, setCategory] = useState<ProductCategory>(initialGarment.category);
-  const garment = garments.find((item) => item.id === garmentId) ?? garments[0];
+  const [customStyle, setCustomStyle] = useState(false);
+  const [customStyleName, setCustomStyleName] = useState("Custom product style");
+  const selectedGarment = garments.find((item) => item.id === garmentId) ?? garments[0];
+  const garment: Garment = customStyle
+    ? {
+        ...selectedGarment,
+        id: "custom-style",
+        name: customStyleName.trim() || "Custom product style",
+        shortName: customStyleName.trim() || "Custom product style",
+        category,
+      }
+    : selectedGarment;
   const categoryGarments = garments.filter((item) => item.category === category);
   const [materialIndex, setMaterialIndex] = useState(0);
   const material = garment.materials[materialIndex] ?? garment.materials[0];
@@ -1263,6 +1478,14 @@ export function ProductCustomizer({
   const [backName, setBackName] = useState("");
   const [backNumber, setBackNumber] = useState("");
   const [view, setView] = useState<GarmentView>("Front");
+  const [photosByProduct, setPhotosByProduct] = useState<
+    Record<string, Partial<Record<GarmentView, string>>>
+  >({});
+  const [masksByProduct, setMasksByProduct] = useState<
+    Record<string, Partial<Record<GarmentView, ProductMasks>>>
+  >({});
+  const photoByView = photosByProduct[garment.id] ?? {};
+  const masksByView = masksByProduct[garment.id] ?? {};
   const [activeZone, setActiveZone] = useState<Zone>("Body");
   const [sheet, setSheet] = useState<MakerSheetSpec | null>(null);
   const [shareSheet, setShareSheet] = useState<MakerSheetSpec | null>(null);
@@ -1274,6 +1497,18 @@ export function ProductCustomizer({
   const [techPack, setTechPack] = useState<TechPackDetails | null>(null);
   const [isExtractingPdf, setIsExtractingPdf] = useState(false);
   const currentLogo = logoByView[view];
+  const listedProduct = products.find((item) => item.garmentId === garment.id);
+  const productTemplate = createProductTemplate(
+    {
+      id: garment.id,
+      name: garment.name,
+      category,
+      moq: listedProduct?.moq ?? minOrderQuantity,
+      basePrice: material.fobUsd,
+    },
+    photoByView,
+    masksByView,
+  );
   const updateCurrentLogo = (patch: Partial<LogoViewSpec>) => {
     setLogoByView((current) => ({ ...current, [view]: { ...current[view], ...patch } }));
     setSheet(null);
@@ -1355,6 +1590,73 @@ export function ProductCustomizer({
     reader.onerror = () => {
       console.error("Could not read uploaded logo", reader.error);
       toast.error("Could not read the selected logo image.");
+    };
+    reader.readAsDataURL(file);
+  };
+  const uploadProductPhoto = (file: File | undefined) => {
+    if (!file) return;
+    if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) {
+      toast.error("Choose a PNG, JPG, or WebP product photo.");
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error("Product photos must be 5 MB or smaller.");
+      return;
+    }
+    const targetProductId = garment.id;
+    const targetView = view;
+    void compressProductPhoto(file).then(
+      (imageData) => {
+        setPhotosByProduct((current) => ({
+          ...current,
+          [targetProductId]: { ...current[targetProductId], [targetView]: imageData },
+        }));
+        setSheet(null);
+        toast.success(`${targetView} product photo added`);
+      },
+      (error: unknown) => {
+        console.error("Could not prepare uploaded product photo", error);
+        toast.error(
+          error instanceof Error ? error.message : "Could not read the selected product photo.",
+        );
+      },
+    );
+  };
+  const uploadZoneMask = (zone: GarmentZone, file: File | undefined) => {
+    if (!file) return;
+    if (file.type !== "image/png") {
+      toast.error("Zone masks must be transparent PNG files.");
+      return;
+    }
+    if (file.size > 512 * 1024) {
+      toast.error("Zone masks must be 512 KB or smaller.");
+      return;
+    }
+    const targetProductId = garment.id;
+    const targetView = view;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const imageData = reader.result;
+      if (typeof imageData !== "string") {
+        toast.error("Could not read the selected zone mask.");
+        return;
+      }
+      setMasksByProduct((current) => ({
+        ...current,
+        [targetProductId]: {
+          ...current[targetProductId],
+          [targetView]: {
+            ...current[targetProductId]?.[targetView],
+            [zone]: imageData,
+          },
+        },
+      }));
+      setSheet(null);
+      toast.success(`${zone} color mask added for ${targetView}`);
+    };
+    reader.onerror = () => {
+      console.error("Could not read uploaded color mask", reader.error);
+      toast.error("Could not read the selected zone mask.");
     };
     reader.readAsDataURL(file);
   };
@@ -1459,8 +1761,11 @@ export function ProductCustomizer({
 
   const buildSheet = (): MakerSheetSpec => ({
     sku: newSku(),
-    garmentId: garment.id,
-    product: garment.name,
+    garmentId: productTemplate.id,
+    product: productTemplate.name,
+    category: productTemplate.category,
+    moq: productTemplate.moq,
+    basePrice: productTemplate.basePrice,
     brand: brand.trim(),
     primary: getColorSpec(primary),
     trim: getColorSpec(cuffColor),
@@ -1476,6 +1781,8 @@ export function ProductCustomizer({
     logoRotation: currentLogo.rotation,
     logoSurface: view,
     logoPlacements: { ...logoByView },
+    photoByView: { ...photoByView },
+    masksByView: { ...masksByView },
     customizeSleeves,
     sleeveStyle,
     sleeveColor: getColorSpec(sleeveColor),
@@ -1492,7 +1799,7 @@ export function ProductCustomizer({
     backName: backName.trim(),
     backNumber: backNumber.trim(),
     view,
-    viewSpecs: getProductViews(garment.id),
+    viewSpecs: garment.id === "custom-style" ? GARMENT_VIEWS : getProductViews(garment.id),
     sizeBreakdown: { ...sizeBreakdown, ...techPack?.sizeBreakdown },
     fobUsd: material.fobUsd,
     laborPkr: material.laborPkr,
@@ -1576,8 +1883,8 @@ export function ProductCustomizer({
           Garment Studio & Tech Pack
         </h2>
         <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-          Drag to rotate the technical flat, place artwork on the garment, and share construction
-          specifications with your factory.
+          Upload product photos and aligned zone masks, customize each view, place artwork, and
+          share construction specifications with your factory.
         </p>
       </div>
       <div className="grid gap-5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:grid-cols-2 lg:p-6">
@@ -1597,6 +1904,7 @@ export function ProductCustomizer({
                   }
                   setCategory(nextCategory);
                   setGarmentId(firstProduct.id);
+                  setCustomStyle(false);
                   setMaterialIndex(0);
                   setView("Front");
                   setSheet(null);
@@ -1620,14 +1928,20 @@ export function ProductCustomizer({
             <label className="text-sm font-semibold">
               Product item
               <Select
-                value={garmentId}
+                value={customStyle ? "custom-style" : garmentId}
                 onValueChange={(value) => {
+                  if (value === "custom-style") {
+                    setCustomStyle(true);
+                    setSheet(null);
+                    return;
+                  }
                   const selected = categoryGarments.find((item) => item.id === value);
                   if (!selected) {
                     toast.error("Select an item from the active product category.");
                     return;
                   }
                   setGarmentId(value);
+                  setCustomStyle(false);
                   setMaterialIndex(0);
                   setView("Front");
                   setSheet(null);
@@ -1645,9 +1959,26 @@ export function ProductCustomizer({
                       {item.name}
                     </SelectItem>
                   ))}
+                  <SelectItem value="custom-style">
+                    + Custom Style / Upload Reference Photo
+                  </SelectItem>
                 </SelectContent>
               </Select>
             </label>
+            {customStyle && (
+              <label className="text-sm font-semibold">
+                Custom style name
+                <Input
+                  className="mt-2 h-11 bg-white text-slate-950"
+                  value={customStyleName}
+                  onChange={(event) => {
+                    setCustomStyleName(event.currentTarget.value);
+                    setSheet(null);
+                  }}
+                  maxLength={80}
+                />
+              </label>
+            )}
           </div>
           <label className="order-2 text-sm font-semibold sm:col-span-2">
             2 · Fabric / material & GSM
@@ -1692,15 +2023,20 @@ export function ProductCustomizer({
               brand={brand}
               placement={currentLogo.placement}
               logoDataUrl={logoDataUrl}
-              logoSize={currentLogo.size}
-              logoPositionX={currentLogo.x}
-              logoPositionY={currentLogo.y}
-              logoRotation={currentLogo.rotation}
-              logoSurface={view}
+              logo={{
+                size: currentLogo.size,
+                x: currentLogo.x,
+                y: currentLogo.y,
+                rotation: currentLogo.rotation,
+              }}
               backName={backName}
               backNumber={backNumber}
               view={view}
               activeZone={activeZone}
+              photo={productTemplate.views[view] ?? null}
+              masks={productTemplate.masks[view] ?? {}}
+              onPhotoUpload={uploadProductPhoto}
+              onMaskUpload={uploadZoneMask}
               onZoneSelect={updateZone}
               onViewChange={(next) => {
                 setView(next);
@@ -2125,7 +2461,7 @@ export function ProductCustomizer({
           </div>
           <div>
             <p className="text-xs font-semibold uppercase text-muted-foreground">MOQ</p>
-            <p className="text-lg font-extrabold">{minOrderQuantity} pcs</p>
+            <p className="text-lg font-extrabold">{productTemplate.moq} pcs</p>
           </div>
           <div>
             <p className="text-xs font-semibold uppercase text-muted-foreground">

@@ -47,29 +47,18 @@ const referencePhotos = {
 
 const productPhotos: Record<string, ProductPhotography> = {
   hoodie: referencePhotos.hoodie,
-  "zip-hoodie": referencePhotos.hoodie,
   tee: referencePhotos.tee,
   polo: referencePhotos.clothingRack,
-  sweatshirt: referencePhotos.hoodie,
   "cargo-jogger": referencePhotos.joggers,
-  "basketball-set": referencePhotos.football,
   "soccer-kit": referencePhotos.football,
-  track: referencePhotos.joggers,
   compression: referencePhotos.training,
-  "hockey-jersey": referencePhotos.football,
   "biker-jacket": referencePhotos.leatherJacket,
-  "varsity-jacket": referencePhotos.leatherJacket,
-  "racing-suit": referencePhotos.leatherJacket,
   "boxing-gloves": referencePhotos.boxingGloves,
   duffel: referencePhotos.leatherBag,
-  football: referencePhotos.football,
 };
 
-export function getProductPhotography(garmentId: string): ProductPhotography {
+export function getProductPhotography(garmentId: string): ProductPhotography | undefined {
   const photo = productPhotos[garmentId];
-  if (!photo) {
-    throw new Error(`Missing product reference photography for "${garmentId}".`);
-  }
   return photo;
 }
 

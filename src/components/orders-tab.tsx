@@ -23,16 +23,6 @@ export const specs = [
   { en: "Due: 28 Dec 2026 · Pack 10/poly, 50/carton", ur: "تاریخ: 28 دسمبر · ہر تھیلے میں 10" },
 ];
 
-function HoodieSvg({ back }: { back?: boolean }) {
-  return (
-    <svg viewBox="0 0 120 130" className="h-32 w-28 text-primary" fill="none" stroke="currentColor" strokeWidth="2">
-      <path d="M40 15 Q60 0 80 15 L105 30 L115 75 L100 78 L95 50 L95 120 L25 120 L25 50 L20 78 L5 75 L15 30 Z" />
-      {back ? <rect x="38" y="40" width="44" height="30" strokeDasharray="4 3" /> : <><path d="M45 15 Q60 35 75 15" /><rect x="45" y="45" width="30" height="16" strokeDasharray="4 3" /><path d="M35 95 H85 V115 H35 Z" /></>}
-      <text x="60" y={back ? 58 : 56} textAnchor="middle" fontSize="8" fill="currentColor" stroke="none">{back ? "30cm print" : "PUFF"}</text>
-    </svg>
-  );
-}
-
 export function OrdersTab() {
   const [cam, setCam] = useState(false);
   const orders = useQuery(ordersQuery());
@@ -70,7 +60,7 @@ export function OrdersTab() {
           </table>
           <div className="flex gap-2 md:flex-col">
             <figure className="rounded-lg border bg-white p-2 text-center dark:bg-slate-900"><ProductThumbnail productId="p1" /><figcaption className="mt-2 text-xs">Front · سامنے</figcaption></figure>
-            <figure className="rounded-lg border bg-white p-2 text-center dark:bg-slate-900"><HoodieSvg back /><figcaption className="text-xs">Back · پیچھے</figcaption></figure>
+            <figure className="grid min-h-40 min-w-28 place-items-center rounded-lg border bg-slate-50 p-3 text-center dark:bg-slate-900"><span className="text-xs text-muted-foreground">Back studio photo pending</span><figcaption className="text-xs">Back · پیچھے</figcaption></figure>
           </div>
         </div>
         <p className="mt-4 text-xs text-muted-foreground">QC: GSM photo proof required before cutting and before packing. · کٹنگ اور پیکنگ سے پہلے جی ایس ایم کی تصویر لازمی ہے۔</p>

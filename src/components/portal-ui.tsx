@@ -90,6 +90,19 @@ export function ProductThumbnail({ productId }: { productId: string }) {
   const product = products.find((item) => item.id === productId);
   if (!product) return null;
   const photo = getProductPhotography(product.garmentId);
+  if (!photo) {
+    return (
+      <div
+        role="img"
+        aria-label={`Studio photo pending for ${product.name}`}
+        className="group relative grid aspect-[4/3] place-items-center overflow-hidden bg-[radial-gradient(ellipse_at_50%_42%,#fff_0%,#f8fafc_55%,#e2e8f0_100%)] p-4 text-center"
+      >
+        <span className="rounded-full border border-slate-300 bg-white/90 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.12em] text-slate-600 shadow-sm">
+          Studio photo pending
+        </span>
+      </div>
+    );
+  }
   return (
     <div className="group relative aspect-[4/3] overflow-hidden bg-slate-100 dark:bg-slate-800">
       <img

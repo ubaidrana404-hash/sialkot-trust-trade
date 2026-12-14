@@ -1,4 +1,4 @@
-import type { GarmentView } from "@/lib/garment-views";
+import { GARMENT_VIEWS, type GarmentView } from "@/lib/garment-views";
 
 const sleevedProducts = new Set([
   "hoodie",
@@ -14,6 +14,15 @@ const sleevedProducts = new Set([
   "hockey-jersey",
   "polo",
   "tee",
+  "oversized-hoodie",
+  "oversized-tee",
+  "raglan-tee",
+  "cricket-kit",
+  "baseball-jersey",
+  "ice-hockey-jersey",
+  "american-football-jersey",
+  "windbreaker",
+  "moto-racing-jacket",
 ]);
 
 const garmentProductIds = new Set([
@@ -34,6 +43,20 @@ const garmentProductIds = new Set([
   "boxing-gloves",
   "duffel",
   "football",
+  "oversized-hoodie",
+  "oversized-tee",
+  "raglan-tee",
+  "track-pants",
+  "shorts",
+  "cricket-kit",
+  "baseball-jersey",
+  "ice-hockey-jersey",
+  "american-football-jersey",
+  "windbreaker",
+  "mma-fight-shorts",
+  "mma-gloves",
+  "weightlifting-belt",
+  "moto-racing-jacket",
 ]);
 
 export function isGarmentProductId(productId: string): boolean {
@@ -41,6 +64,7 @@ export function isGarmentProductId(productId: string): boolean {
 }
 
 export function getProductViews(productId: string): GarmentView[] {
+  if (productId === "custom-style") return [...GARMENT_VIEWS];
   if (sleevedProducts.has(productId)) {
     return ["Front", "Right Side", "Back", "Left Side", "Left Sleeve", "Right Sleeve"];
   }
